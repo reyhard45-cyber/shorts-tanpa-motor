@@ -396,6 +396,16 @@ Lokasi: gang dan teras kos, malam lalu pagi. Semua tokoh muncul.
 | Pak Hendar | **perlu dipilih:** suara premade bapak-bapak yang berat | 6, 8, 9, 11 |
 | ??? (Ep 11) | sementara pakai siapa saja, cuma satu baris | 11 |
 
+**Gaya bicara (berlaku untuk semua tokoh, bukan cuma Adit)**
+Catatan 7 Des 2026: take Adit yang dibuat sebagai satu paragraf polos dinilai "terlalu datar"; setelah tiap baris diberi tag emosi dan stability diturunkan, hasilnya "oke better".
+- Tiap baris punya tag emosinya sendiri di depan teks: `[whispers]`, `[excited]`, `[annoyed]`, `[cheerfully]`, `[breathless]`, `[shouting]`, `[nervous]`, `[deadpan]`, dan seterusnya. Jangan kirim dialog tanpa tag.
+- Stability rendah: 0.25–0.30 lewat API/Pool (preset di Pool sudah begitu), di web geser ke arah Creative.
+- `[deadpan]` hanya untuk baris yang leluconnya memang butuh datar (contoh: Apri "…Dit. Esnya batal."). Sisanya harus hidup.
+- Kalau satu baris terdengar datar, buat ulang baris itu saja (`--redo <id>`), bukan seluruh episode.
+- Adit (web): satu baris per paragraf, tiap paragraf dengan tagnya sendiri, beri jeda antarbaris supaya gampang dipotong.
+
+**Status Ep 1 remake v3:** selesai 7 Des 2026. Komposisi `KosEp1V3` (`src/videos/kos/EpisodeV3.tsx`), suara `tools/voice_kos3.py` → `src/videos/kos/voice3.json`. Durasi jadinya 101 detik (target 60), karena baris lama dipakai ulang apa adanya dan suara premade v4 bicaranya lambat. Papan digantung di bawah balkon dekat pintu Bu Endang (bukan ditempel di dinding) supaya bisa diputar.
+
 **Aset baru**
 | Aset | Episode | Catatan |
 |---|---|---|
