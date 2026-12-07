@@ -44,7 +44,7 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
 - **Episode 1 remake v3 (aktif):** komposisi `KosEp1V3` (`src/videos/kos/EpisodeV3.tsx`), naskah di `KOS-BU-ENDANG-S1.md`.
   - Suara: `...python.exe -I tools/voice_kos3.py`. Skrip ini memakai mesin dan cache `voice_kos2.py`; baris lama dipakai ulang, yang baru cuma `b02`, `b14`, `b15`. Hasilnya `src/videos/kos/voice3.json`, klip tetap di `public/voice/kos2/`.
   - Baru di v3: hook Apri menarik koper lalu "10 menit sebelumnya…" (hook memetakan frame ke adegan koper yang asli, jadi kameranya otomatis sama), papan dua sisi "DAFTAR NUNGGAK" / "SELAMAT DATANG" (`buildBoard()`, digambar di canvas), dan baris kedai Dina.
-  - Render di GitHub Actions: `gh workflow run render.yml -f komposisi=KosEp1V3 -f potongan=16 -f nama_file=ep1_v3`, hasil diunduh ke `out/kos/ep1_v3.mp4`.
+  - Render di GitHub Actions: `gh workflow run render.yml -f komposisi=KosEp1V3 -f potongan=5 -f nama_file=ep1_v3`, hasil diunduh ke `out/kos/ep1_v3.mp4`.
 - **Episode 1 v2 (arsip, digantikan v3):** komposisi `KosEp1V2` (`src/videos/kos/EpisodeV2.tsx`), suara dari `...python.exe -I tools/voice_kos2.py` (hasil di `public/voice/kos2/` dan `src/videos/kos/voice2.json`), hasil video `out/kos/ep1_v2.mp4`. Suara Adit dari take web ElevenLabs (Tri Nugraha, v4) di `public/voice/kos2/manual/adit.mp3`; titik potongnya di `ADIT_SEGS` (kosongkan kalau rekamannya diganti).
   - Adit lewat Pool (7 Des 2026): `ADIT_ENGINE` di `voice_kos2.py`. `"manual"` (aktif) = rekaman Tri Nugraha +4 dari `manual/adit.mp3`. `"api"` = premade Liam lewat API/Pool, nada dinaikkan `ADIT_API_PITCH = 8` semitone; dicoba di ep1 v2 lalu **ditolak user ("pake liam ga cocok")**, hasilnya disimpan sebagai `out/kos/ep1_v2_adit_liam.mp4`. Voice library dan Voice Design ditolak lewat API di paket gratis, jadi baris Adit tiap episode dibuat manual di web ElevenLabs (semua baris Adit dalam satu teks, diberi jeda), disimpan ke `manual/adit.mp3`, lalu dipotong otomatis. Cadangan klip/timeline Tri ada di `out/kos/cadangan_adit_lama/`.
   - Akun ElevenLabs: `voice.py`, `voice_kos.py`, `voice_kos2.py` lewat **ElevenLabs Pool** (`D:\Project 2\elevenlabs-pool`, http://localhost:8787) kalau Pool jalan, jadi kredit diambil dari akun mana pun yang masih ada sisa; kalau tidak, pakai key `../video-tanpa-motor/.env`. Logikanya di `../video-tanpa-motor/tools/el_pool.py` (`ELEVENLABS_POOL=off` untuk memaksa pakai key `.env`). `voice_design_kos.py` sengaja tetap pakai key `.env` langsung (desain + simpan voice harus di akun yang sama).
@@ -76,15 +76,16 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
 
 ## Render di GitHub Actions (tanpa laptop)
 - Repo private: https://github.com/reyhard45-cyber/shorts-tanpa-motor (dibuat 7 Des 2026). Workflow `.github/workflows/render.yml`, skrip `scripts/cloud-render.mjs`.
-- Video dipecah jadi N potongan (default 16, maks 20) yang dirender bersamaan di server GitHub (3D lewat CPU, `--gl=swangle`), lalu disambung jadi satu MP4 tanpa jeda audio.
+- Video dipecah jadi N potongan (default 5, maks 20; akun ini menjalankan sekitar 5 sekaligus, sisanya antre) yang dirender bersamaan di server GitHub (3D lewat CPU, `--gl=swangle`), lalu disambung jadi satu MP4 tanpa jeda audio.
 - Sebelum render, perubahan harus di-commit dan di-push dulu (server merender isi repo, bukan isi laptop):
   ```
   git add -A; git commit -m "..."; git push
-  gh workflow run render.yml -f komposisi=KosEp1V2 -f potongan=16 -f nama_file=ep1_v2
+  gh workflow run render.yml -f komposisi=KosEp1V2 -f potongan=5 -f nama_file=ep1_v2
   gh run watch
   gh run download --name ep1_v2 --dir out/kos
   ```
   Atau dari web: tab Actions > "Render video" > Run workflow, lalu unduh hasilnya di bagian Artifacts (disimpan 7 hari).
+- Render pertama 7 Des 2026 (KosEp1V2, 16 potongan): selesai dalam 49 menit dan memakan sekitar 160 menit kuota; hasilnya identik dengan render lokal.
 - Kuota gratis repo private 2.000 menit per bulan. Satu render memakan kuota sekitar jumlah potongan × menit per potongan.
 - Tes di laptop: `$env:MAX_FRAMES='60'; node scripts/cloud-render.mjs chunk KosEp1V2 0 2 D:\remotion-tmp\t` (ulang untuk indeks 1), lalu `node scripts/cloud-render.mjs combine D:\remotion-tmp\t out/tes.mp4`.
 

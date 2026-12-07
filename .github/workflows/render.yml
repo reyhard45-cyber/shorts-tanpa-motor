@@ -11,8 +11,8 @@ on:
         default: "KosEp1V2"
         required: true
       potongan:
-        description: "Jumlah potongan paralel (1-20). Lebih banyak = lebih cepat, kuota menit sedikit lebih boros"
-        default: "16"
+        description: "Jumlah potongan paralel (1-20). Akun ini menjalankan sekitar 5 sekaligus, lebih dari itu antre"
+        default: "5"
         required: true
       nama_file:
         description: "Nama file hasil (tanpa .mp4). Kosong = sama dengan komposisi"
