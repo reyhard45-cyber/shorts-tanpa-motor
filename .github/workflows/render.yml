@@ -1,0 +1,94 @@
+name: Render video
+
+# Jalankan dari tab Actions > "Render video" > Run workflow.
+# Video dipecah jadi beberapa potongan yang dirender bersamaan di server GitHub,
+# lalu disambung jadi satu MP4. Hasilnya diunduh dari bagian "Artifacts".
+on:
+  workflow_dispatch:
+    inputs:
+      komposisi:
+        description: "ID komposisi Remotion (lihat src/Root.tsx)"
+        default: "KosEp1V2"
+        required: true
+      potongan:
+        description: "Jumlah potongan paralel (1-20). Lebih banyak = lebih cepat, kuota menit sedikit lebih boros"
+        default: "16"
+        required: true
+      nama_file:
+        description: "Nama file hasil (tanpa .mp4). Kosong = sama dengan komposisi"
+        default: ""
+        required: false
+
+run-name: "Render ${{ inputs.komposisi }} (${{ inputs.potongan }} potongan)"
+
+jobs:
+  rencana:
+    runs-on: ubuntu-24.04
+    outputs:
+      indeks: ${{ steps.r.outputs.indeks }}
+    steps:
+      - id: r
+        run: |
+          n=$(( ${{ inputs.potongan }} ))
+          if [ "$n" -lt 1 ] || [ "$n" -gt 20 ]; then echo "potongan harus 1-20"; exit 1; fi
+          echo "indeks=$(seq -s, 0 $((n-1)) | sed 's/^/[/;s/$/]/')" >> "$GITHUB_OUTPUT"
+
+  potong:
+    needs: rencana
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        i: ${{ fromJSON(needs.rencana.outputs.indeks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pustaka sistem untuk Chrome headless
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2t64 \
+            libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 \
+            libpango-1.0-0 libcairo2 libcups2t64 >/dev/null
+      - run: npm ci --no-audit --no-fund
+      - name: Render potongan ${{ matrix.i }}
+        env:
+          GL: swangle
+        run: CONCURRENCY=$(nproc) node scripts/cloud-render.mjs chunk "${{ inputs.komposisi }}" ${{ matrix.i }} ${{ inputs.potongan }} chunks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: potongan-${{ matrix.i }}
+          path: chunks/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  sambung:
+    needs: potong
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: potongan-*
+          path: chunks
+          merge-multiple: true
+      - name: Sambung jadi satu MP4
+        run: |
+          nama="${{ inputs.nama_file }}"
+          [ -z "$nama" ] && nama="${{ inputs.komposisi }}"
+          echo "NAMA=$nama" >> "$GITHUB_ENV"
+          node scripts/cloud-render.mjs combine chunks "hasil/$nama.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAMA }}
+          path: hasil/${{ env.NAMA }}.mp4
+          retention-days: 7
+          compression-level: 0

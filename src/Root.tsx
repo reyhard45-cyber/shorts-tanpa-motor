@@ -1,0 +1,37 @@
+import React from 'react';
+import {Composition} from 'remotion';
+import {BRIDGE_FRAMES, BridgeShort} from './videos/bridge/Bridge';
+import {CastSheet} from './videos/motor/CastSheet';
+import {MOTOR_FRAMES, MotorShort} from './videos/motor/Motor';
+import {JarakDesign, JarakFaces} from './videos/jarak/Sheets';
+import {JarakKey} from './videos/jarak/Key';
+import {KosBoard} from './videos/kos/Board';
+import {KOS_EP1_FRAMES, KosEp1} from './videos/kos/Episode';
+import {KOS_EP1V2_FRAMES, KosEp1V2} from './videos/kos/EpisodeV2';
+import {WargaAvatar} from './videos/warga/Avatar';
+import {DEMO_FRAMES, WargaDemo, WargaFaces, WargaLineup, WargaTurn} from './videos/warga/Sheets';
+
+export const RemotionRoot: React.FC = () => {
+  return (
+    <>
+      {/* Template contoh dari skill cartoon-3d-short (referensi gaya, tidak untuk dipublikasikan) */}
+      <Composition id="MotorShort" component={MotorShort} durationInFrames={MOTOR_FRAMES} fps={30} width={1080} height={1920} />
+      <Composition id="CastSheet" component={CastSheet} durationInFrames={1} fps={30} width={1900} height={1700} />
+      {/* Warga Bantal: karakter 3D khas (preview) */}
+      <Composition id="WargaLineup" component={WargaLineup} durationInFrames={90} fps={30} width={1920} height={1080} />
+      <Composition id="WargaFaces" component={WargaFaces} durationInFrames={30} fps={30} width={1920} height={1080} defaultProps={{who: 0}} />
+      <Composition id="WargaTurn" component={WargaTurn} durationInFrames={30} fps={30} width={1920} height={1080} defaultProps={{who: 0}} />
+      <Composition id="WargaDemo" component={WargaDemo} durationInFrames={DEMO_FRAMES} fps={30} width={1080} height={1920} />
+      <Composition id="WargaAvatar" component={WargaAvatar} durationInFrames={1} fps={30} width={1080} height={1080} defaultProps={{variant: "apri" as const}} />
+      {/* Kos Bu Endang (Warga Bantal) ep.1: storyboard, frame N = shot N */}
+      <Composition id="KosEp1" component={KosEp1} durationInFrames={KOS_EP1_FRAMES} fps={30} width={1080} height={1920} />
+      <Composition id="KosEp1V2" component={KosEp1V2} durationInFrames={KOS_EP1V2_FRAMES} fps={30} width={1080} height={1920} />
+      <Composition id="KosBoard" component={KosBoard} durationInFrames={6} fps={30} width={1080} height={1920} />
+      {/* Jarak Satu Meter: karakter anime 3D (desain) */}
+      <Composition id="JarakDesign" component={JarakDesign} durationInFrames={30} fps={30} width={1920} height={1080} />
+      <Composition id="JarakFaces" component={JarakFaces} durationInFrames={30} fps={30} width={1920} height={1080} defaultProps={{who: 0}} />
+      <Composition id="JarakKey" component={JarakKey} durationInFrames={30} fps={30} width={1080} height={1920} />
+      <Composition id="BridgeShort" component={BridgeShort} durationInFrames={BRIDGE_FRAMES} fps={30} width={1080} height={1920} />
+    </>
+  );
+};

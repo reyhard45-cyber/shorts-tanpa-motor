@@ -1,0 +1,76 @@
+# Shorts "Sebulan Tanpa Motor"
+
+Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outline di dunia kampung 3D (three.js di dalam Remotion), berbasis skill `cartoon-3d-short` (claude-animated-shorts, MIT) di `.claude/skills/`.
+
+## Alur kerja
+1. **Naskah:** `SCRIPT.md`. Teks narasi final ada di `tools/voice.py` (`LINES`), lengkap dengan tag ekspresi ElevenLabs `[excited]`, `[deadpan]`, dan lain-lain.
+2. **Narasi:** jalankan `D:\PROJECT\video-tanpa-motor\.venv\Scripts\python.exe -I tools/voice.py`. Hasilnya ada di `public/voice/*.mp3` dan `src/videos/motor/voice.json` (frame per kata).
+   - Narator: Liam. Anak: Jessica. Model `eleven_v4` dengan stability 0.3.
+   - Key dibaca dari `D:\PROJECT\video-tanpa-motor\.env`.
+   - Baris yang tidak berubah tidak dibuat ulang.
+3. **Audio pendukung:** `...python.exe -I tools/sfx.py 90` membuat `public/sfx/` (musik latar, whoosh, pop, poof, mesin). Semuanya disintesis sendiri, jadi bebas royalti.
+4. **Shot:** `src/videos/motor/story.ts`.
+   - `SHOTS` dan `CAMS` dikunci ke kata lewat `W("b03", "teriak")`.
+   - `KICKS` untuk guncangan kamera, `DOF` untuk blur latar, `XFADE` dan `FLASH_AT` untuk transisi.
+5. **Dunia:** `world.ts` (lokasi + `stage()` per shot) dan `kampung.ts` (rumah limasan, ruko, jalan, gang, stasiun, kereta).
+   - Rumah yang menghalangi kamera otomatis dibuang (sight lines).
+6. **Karakter:** `toon.ts` (salinan template, ditambah hijab, helm ojol, peci, outfit Indonesia, motor, tagihan, piring) dan `cast.ts`.
+   - Untuk cek tampilan karakter: komposisi `CastSheet`.
+7. **Overlay:** `Motor.tsx` berisi subtitle per kata (kalimat kecil di atas sudah dihapus atas permintaan user), panel "8 dari 10", dan semua audio.
+8. **Cek still:**
+   ```
+   COMP=MotorShort node scripts/bridge-stills.mjs out/motor/x_ 100,400 0.5
+   ```
+   Lalu gabungkan jadi lembar kontak:
+   ```
+   python -I tools/sheet.py out/motor/x_ 100,400 out/motor/sheet.jpg
+   ```
+9. **Render:**
+   ```
+   npx remotion render src/index.ts MotorShort out/motor/short.mp4 --gl=angle --concurrency=2 --crf=18
+   ```
+   Set `TEMP`/`TMP` ke `D:\remotion-tmp` sebelum render.
+
+## Karakter "Warga Bantal" (3D khas)
+- Lima karakter mainan 3D asli: Apri, Isti, Pak Hendar, Bu Endang, Adit. Kodenya di `src/videos/warga/`.
+- Panduan gaya dan API ada di skill `.claude/skills/warga-bantal/`.
+- Komposisi preview: `WargaLineup`, `WargaFaces`, `WargaTurn`, `WargaDemo`. Hasilnya di `out/warga/`.
+
+## Serial "Kos Bu Endang" (Warga Bantal), sedang dikerjakan
+- Konsep dan naskah episode 1 ada di `KOS-BU-ENDANG.md`.
+- Tokoh baru: Dina dan Reza (`DINA`, `REZA` di `src/videos/warga/cast.ts`). Nama pemeran diganti 3 Des 2026 (lihat `KOS-BU-ENDANG.md`).
+- Set halaman kos ada di `src/videos/kos/set.ts` (`buildKos()`).
+- Dialog: jalankan `...python.exe -I tools/voice_kos.py`. Hasilnya di `public/voice/kos/` dan `src/videos/kos/voice.json`. Casting suara per tokoh ada di `VOICES`.
+- **Episode 1 v2 (aktif):** komposisi `KosEp1V2` (`src/videos/kos/EpisodeV2.tsx`), suara dari `...python.exe -I tools/voice_kos2.py` (hasil di `public/voice/kos2/` dan `src/videos/kos/voice2.json`), hasil video `out/kos/ep1_v2.mp4`. Suara Adit dari take web ElevenLabs (Tri Nugraha, v4) di `public/voice/kos2/manual/adit.mp3`; titik potongnya di `ADIT_SEGS` (kosongkan kalau rekamannya diganti).
+  - Adit lewat Pool (7 Des 2026): `ADIT_ENGINE` di `voice_kos2.py`. `"manual"` (aktif) = rekaman Tri Nugraha +4 dari `manual/adit.mp3`. `"api"` = premade Liam lewat API/Pool, nada dinaikkan `ADIT_API_PITCH = 8` semitone; dicoba di ep1 v2 lalu **ditolak user ("pake liam ga cocok")**, hasilnya disimpan sebagai `out/kos/ep1_v2_adit_liam.mp4`. Voice library dan Voice Design ditolak lewat API di paket gratis, jadi baris Adit tiap episode dibuat manual di web ElevenLabs (semua baris Adit dalam satu teks, diberi jeda), disimpan ke `manual/adit.mp3`, lalu dipotong otomatis. Cadangan klip/timeline Tri ada di `out/kos/cadangan_adit_lama/`.
+  - Akun ElevenLabs: `voice.py`, `voice_kos.py`, `voice_kos2.py` lewat **ElevenLabs Pool** (`D:\Project 2\elevenlabs-pool`, http://localhost:8787) kalau Pool jalan, jadi kredit diambil dari akun mana pun yang masih ada sisa; kalau tidak, pakai key `../video-tanpa-motor/.env`. Logikanya di `../video-tanpa-motor/tools/el_pool.py` (`ELEVENLABS_POOL=off` untuk memaksa pakai key `.env`). `voice_design_kos.py` sengaja tetap pakai key `.env` langsung (desain + simpan voice harus di akun yang sama).
+  - Suara = ElevenLabs (`ENGINE = "elevenlabs"`). VoiceStudio/OmniVoice dicoba 4–5 Des 2026 lalu ditolak user ("jelek banget"); aplikasi, model, skrip Colab dan semua file suaranya sudah dihapus. Cabang kode `ENGINE = "voicestudio"` di `voice_kos2.py` sudah tidak bisa dipakai (folder sumbernya tidak ada).
+  - Render:
+    ```
+    npx remotion render KosEp1V2 out/kos/ep1_v2.mp4 --gl=angle
+    ```
+- **Episode 1 v1 (arsip):** komposisi `KosEp1` (`src/videos/kos/Episode.tsx`), hasilnya `out/kos/ep1.mp4`.
+  - Semua timing diambil dari `voice.json`. Blocking tiap tokoh berupa fungsi frame (`apri()`, `endang()`, dan seterusnya).
+  - `SHOTS` hanya mengatur kamera dan glow. `NAME_CARDS` untuk kartu nama, `SFX` untuk efek suara.
+  - Musik dan SFX dibuat oleh `...python.exe -I tools/sfx_kos.py [nama ...]` dan disimpan di `public/sfx/kos/`. Tanpa argumen semua dibuat ulang; dengan nama (misalnya `srooot sting`) hanya yang disebut.
+  - Render:
+    ```
+    npx remotion render src/index.ts KosEp1 out/kos/ep1.mp4 --gl=angle --concurrency=2 --crf=18
+    ```
+- Storyboard: komposisi `KosBoard`, dengan frame N = shot N. Hasilnya di `out/kos/b*.jpg` dan `out/kos/board.jpg`.
+- Membuat lembar kontak:
+  ```
+  COMP=KosBoard node scripts/bridge-stills.mjs out/kos/b 0,1,2,3,4,5 1
+  ```
+  Lalu jalankan `tools/sheet.py` dengan Python venv video-tanpa-motor (PIL hanya terpasang di venv itu).
+
+## Serial "Jarak Satu Meter" (anime 3D, ditunda)
+- User menilai wajah anime prosedural "jelek, aneh". Kalau mau dilanjutkan, jalurnya VRoid Studio, ekspor `.vrm`, lalu `@pixiv/three-vrm`.
+- Konsep ada di `JARAK-SATU-METER.md`, kodenya di `src/videos/jarak/`.
+- Panduan gaya dan API ada di skill `.claude/skills/jarak-anime/`.
+- Komposisi: `JarakKey`, `JarakDesign`, `JarakFaces`. Hasilnya di `out/jarak/`.
+
+## Catatan
+- Bundle Remotion menumpuk di `D:\remotion-tmp`. Hapus folder `remotion-webpack-bundle-*` di sana kalau proyek sudah selesai dan tidak ada render yang berjalan.
+- Template asli (jembatan) ada di `src/videos/bridge/`. Engine-nya (tinta, lens blur, grade, shading, tekstur) diimpor langsung dari sana, jadi jangan dihapus.
+- Hindari brand nyata: jaket ojol teal generik, "STASIUN KAMPUNG", kereta tanpa logo.

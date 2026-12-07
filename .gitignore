@@ -1,0 +1,10 @@
+node_modules/
+build/
+out/
+.venv/
+__pycache__/
+.env
+.env.local
+
+.claude/settings.local.json
+*.pyc
