@@ -1,7 +1,7 @@
 """Kos Bu Endang ep.1: synthesized (royalty-free) music + SFX, numpy only.
 
 Usage: D:\\PROJECT\\video-tanpa-motor\\.venv\\Scripts\\python.exe -I tools/sfx_kos.py
-Writes public/sfx/kos/*.wav:
+Writes public/sfx/kos/*.wav (pass names to write only those, e.g. `sfx_kos.py tektek`):
   bgm (cheerful pluck loop, 64 s), love (romantic pad + music-box, 20 s), creak (gate), chime (sparkle),
   scratch (record scratch), kick (plastic bucket knock), splash, thud (body lands), pop, poof, whoosh, ding,
   srooot (straw sucking an empty cup: es teh meter drains), sting (cliffhanger "dun dun DUN")
@@ -231,12 +231,24 @@ def sting(d=2.6):
     return out
 
 
+def tektek(d=1.3):
+    """nasi goreng keliling: spatula on the wok, "tek, tek, tek-tek" (own rng so the other sounds stay identical)"""
+    r = np.random.default_rng(23)
+    out = np.zeros(int(d * SR))
+    for at, g in [(0.0, 1.0), (0.3, 0.8), (0.6, 1.0), (0.74, 0.7)]:
+        tt = t_(0.22)
+        ring = sum(np.sin(2 * np.pi * f * tt) * a for f, a in [(1180, 1.0), (2740, 0.6), (4150, 0.35), (6300, 0.15)]) * np.exp(-38 * tt)
+        click = r.normal(0, 1, len(tt)) * np.exp(-260 * tt) * 0.8
+        place(out, (ring + click) * g, at)
+    return out
+
+
 if __name__ == "__main__":
     import sys
     only = set(sys.argv[1:])
     ALL = [("bgm", bgm, 0.8), ("love", love, 0.8)] + [(n, fn, 0.9) for n, fn in [
         ("creak", creak), ("chime", chime), ("scratch", scratch), ("kick", kick), ("splash", splash),
-        ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting)]]
+        ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek)]]
     for name, fn, gain in ALL:
         if not only or name in only:
             write(name, fn(), gain)
