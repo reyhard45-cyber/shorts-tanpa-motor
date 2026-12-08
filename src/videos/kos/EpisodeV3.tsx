@@ -594,7 +594,7 @@ const boardBackTex = () => clothTex("kos-board-back", (g, s) => {
   for (const [x, y] of [[190, 730], [834, 730], [260, 880], [764, 880]]) { g.beginPath(); g.arc(x, y, 20, 0, Math.PI * 2); g.fill(); }
 }, 1024);
 /** returns the fixed bracket and the swinging part (pivot at the hook, so it swings from the top and spins round) */
-function buildBoard() {
+export function buildBoard() {
   const top = BOARD_AT[1] + BOARD_W / 2 + 0.07;
   const fixed = new THREE.Group();
   fixed.add(mesh(new THREE.BoxGeometry(0.05, 0.05, 0.62), toon("#5b4636"), BOARD_AT[0], top + 0.025, BOARD_AT[2] - 0.27));
