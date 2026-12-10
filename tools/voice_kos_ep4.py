@@ -24,7 +24,7 @@ v.PREVIEW = v.ROOT / "out" / "kos" / "dialog_preview_ep4.mp3"
 v.ADIT_ENGINE = "manual"
 v.ADIT_SRC = v.OUT_DIR / "manual" / "adit_ep4.mp3"
 v.ADIT_SEGS = []       # potong otomatis dari jeda hening (tiga baris)
-v.TAIL_S = 3.9         # kartu hitam "BAGIAN 5" + bonus nama WiFi
+v.TAIL_S = 5.6         # kartu akhir: ajakan "kasih nama WiFi di komen" (butuh waktu baca) + sekilas Bagian 5
 v.LINE_SPEED = {}
 
 # ATURAN LOGAT (ditetapkan 9 Des 2026 dari telinga user): suara premade jadi berlogat Inggris begitu teks yang dikirim

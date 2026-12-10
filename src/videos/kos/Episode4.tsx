@@ -786,24 +786,46 @@ const Subtitle: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
+// The end card asks for ONE thing that is easy to answer: name the next WiFi. Ep 1-3 ended on a teaser question plus a small
+// "bonus" line and got no comments, so the ask is now the headline (in the episode's own WiFi-card look) and the teaser is the footnote.
 const EndCard: React.FC<{ f: number }> = ({ f }) => {
   const k = f - END_CARD;
   if (k < 0) return null;
-  const s1 = interpolate(k, [14, 19, 22], [0.4, 1.12, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const t1 = interpolate(k, [14, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const q = interpolate(k, [34, 42], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const bonus = interpolate(k, [54, 62], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const cl = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  const cardO = interpolate(k, [8, 11], [0, 1], cl);
+  const card = interpolate(k, [8, 14, 18], [0.5, 1.06, 1], cl);
+  const ask = interpolate(k, [22, 30], [0, 1], cl);
+  const prize = interpolate(k, [42, 50], [0, 1], cl);
+  const next = interpolate(k, [60, 68], [0, 1], cl);
+  const cursor = Math.floor(k / 9) % 2 === 0;
+  const ring = 1 + ((k % 30) / 30) * 0.5;
+  const bob = Math.sin(k / 4) * 10;
   return (
-    <AbsoluteFill style={{ background: "#0d0a12", fontFamily, alignItems: "center", justifyContent: "center", textAlign: "center" }}>
-      <div style={{ opacity: t1, transform: `scale(${s1})` }}>
-        <div style={{ display: "inline-block", fontWeight: 700, fontSize: 44, color: "#3a2333", background: "#ffd85c", padding: "6px 24px", borderRadius: 14 }}>BAGIAN 5</div>
-        <div style={{ marginTop: 22, fontWeight: 700, fontSize: 104, lineHeight: 1.08, color: "#fff", padding: "0 60px" }}>Jasa Angkat<br />Jemuran</div>
+    <AbsoluteFill style={{ background: "#101019", fontFamily }}>
+      <div style={{ position: "absolute", top: 230, left: 70, opacity: cardO, fontWeight: 700, fontSize: 38, letterSpacing: 3, color: "#77738c" }}>NAMA WIFI BERIKUTNYA</div>
+      <div style={{ position: "absolute", top: 300, left: 50, right: 50, padding: "44px 40px 46px", borderRadius: 44, background: "#fff3d6", opacity: cardO, transform: `scale(${card})`, boxShadow: "0 0 0 8px #f08a3c, 0 24px 60px rgba(240,138,60,0.35)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
+          <div style={{ position: "relative", width: 96, height: 96 }}>
+            <div style={{ position: "absolute", inset: 0, borderRadius: 48, border: "6px solid #f08a3c", transform: `scale(${ring})`, opacity: 1.5 - ring }} />
+            <WifiIcon size={96} color="#f08a3c" bars={3} />
+          </div>
+          <div style={{ fontWeight: 700, fontSize: 40, color: "#a2561c" }}>Bu Endang lagi mikir nama baru…</div>
+        </div>
+        <div style={{ marginTop: 26, fontWeight: 700, fontSize: 112, lineHeight: 1.02, color: "#c9b896" }}>
+          ? ? ? ? ?<span style={{ color: "#f08a3c", opacity: cursor ? 1 : 0 }}> |</span>
+        </div>
       </div>
-      <div style={{ marginTop: 60, opacity: q, transform: `translateY(${(1 - q) * 20}px)`, fontWeight: 700, fontSize: 52, lineHeight: 1.25, color: "#ffd1e3", padding: "0 80px" }}>
-        Reza mau ambil kamar Apri?! 👇
+      <div style={{ position: "absolute", top: 700, left: 50, right: 50, textAlign: "center", opacity: ask, transform: `translateY(${(1 - ask) * 24}px)` }}>
+        <div style={{ fontWeight: 700, fontSize: 100, lineHeight: 1.08, color: "#fff" }}>Kamu yang<br />kasih nama!</div>
+        <div style={{ marginTop: 28, fontWeight: 700, fontSize: 58, lineHeight: 1.2, color: "#ffd85c" }}>Tulis nama WiFi buat<br />nyindir Apri di komen</div>
+        <div style={{ marginTop: 6, fontSize: 100, lineHeight: 1.1, transform: `translateY(${bob}px)` }}>👇</div>
       </div>
-      <div style={{ marginTop: 50, opacity: bonus, transform: `scale(${0.9 + bonus * 0.1})`, margin: "50px 70px 0", background: "#fff3d6", borderRadius: 34, padding: "26px 34px", fontWeight: 700, fontSize: 40, lineHeight: 1.25, color: "#3a2333" }}>
-        <span style={{ color: "#e5283c" }}>BONUS:</span> kasih nama WiFi baru buat Apri. Yang paling lucu dipakai di Bagian 5!
+      <div style={{ position: "absolute", top: 1270, left: 90, right: 90, textAlign: "center", opacity: prize, transform: `scale(${0.9 + prize * 0.1})`, background: "#fff3d6", borderRadius: 34, padding: "24px 30px", fontWeight: 700, fontSize: 42, lineHeight: 1.25, color: "#3a2333" }}>
+        Yang paling lucu <span style={{ color: "#e5283c" }}>dipasang Bu Endang</span> di Bagian 5
+      </div>
+      <div style={{ position: "absolute", top: 1480, left: 60, right: 60, textAlign: "center", opacity: next * 0.9 }}>
+        <span style={{ display: "inline-block", fontWeight: 700, fontSize: 32, color: "#3a2333", background: "#ffd85c", padding: "4px 18px", borderRadius: 12, marginRight: 16 }}>BAGIAN 5</span>
+        <span style={{ fontWeight: 700, fontSize: 40, color: "#ffd1e3" }}>Reza mau ambil kamar Apri?!</span>
       </div>
     </AbsoluteFill>
   );
