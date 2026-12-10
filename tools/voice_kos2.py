@@ -45,7 +45,7 @@ ADIT_PITCH = 4
 #   "manual" = rekaman web Tri Nugraha di ADIT_SRC, nada +ADIT_PITCH (yang dipakai render ep1 v2).
 #   "api"    = premade Liam lewat API/Pool seperti tokoh lain, lalu nadanya dinaikkan ADIT_API_PITCH semitone.
 # Jalur "api" dibuat 7 Des 2026: voice library (Tri Nugraha) dan Voice Design ditolak di paket gratis, user tidak mau
-# repot membuat voice di web, dan dari contoh +4/+8/+12 (out/kos/contoh_adit/) user memilih +8.
+# repot membuat voice di web, dan dari contoh +4/+8/+12 (out/kos/_suara-coba/contoh_adit/) user memilih +8.
 # Mengganti ke "api" membuat ulang 5 baris Adit (memotong kredit) dan menggeser timeline, jadi video harus dirender ulang.
 ADIT_ENGINE = "manual"  # "api" (Liam +8) sempat dipakai untuk ep1 v2 pada 7 Des 2026, lalu ditolak user: "pake liam ga cocok"
 ADIT_API = ("TX3LPaxmHKxFdv7VOQHJ", 0.30)  # Liam
@@ -304,7 +304,7 @@ def write_preview(lines, total):
     have = [l for l in lines if l["file"]]
     args = ["-loglevel", "error", "-y"]
     for l in have:
-        args += ["-i", str(ROOT / "public" / l["file"])]
+        args += ["-i", str(OUT_DIR / pathlib.Path(l["file"]).name)]   # klip dari OUT_DIR yang aktif (varian percobaan punya folder sendiri)
     parts = [f"[{i}:a]adelay=delays={round(l['start'] / FPS * 1000)}:all=1[d{i}]" for i, l in enumerate(have)]
     mix = "".join(f"[d{i}]" for i in range(len(have))) + f"amix=inputs={len(have)}:normalize=0,apad=whole_dur={total / FPS:.2f}[out]"
     PREVIEW.parent.mkdir(parents=True, exist_ok=True)

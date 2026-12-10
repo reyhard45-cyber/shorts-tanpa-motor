@@ -5,15 +5,17 @@
 //
 // Tiap "chunk" merender satu potong frame (video + audio terpisah). "combine"
 // menyambung semua potongan jadi satu MP4 tanpa jeda audio.
-// Env opsional: GL (default swangle = render 3D lewat CPU), CONCURRENCY, CRF, MAX_FRAMES.
+// Env opsional: GL (default swangle = render 3D lewat CPU), CONCURRENCY, CRF, MAX_FRAMES,
+// CHROME_MODE (default headless-shell; "chrome-for-testing" + GL=angle-egl untuk GPU NVIDIA di Linux, mis. Colab).
 import path from "node:path";
 import fs from "node:fs";
 import {bundle} from "@remotion/bundler";
-import {selectComposition, renderMedia, combineChunks} from "@remotion/renderer";
+import {selectComposition, renderMedia, combineChunks, ensureBrowser} from "@remotion/renderer";
 
 const [mode, ...args] = process.argv.slice(2);
 const GL = process.env.GL || "swangle";
 const chromiumOptions = {gl: GL};
+const chromeMode = process.env.CHROME_MODE || "headless-shell";
 
 const fmt = (s) => `${Math.floor(s / 60)}m${String(Math.round(s % 60)).padStart(2, "0")}s`;
 
@@ -23,8 +25,9 @@ if (mode === "chunk") {
   const count = Number(countStr);
   fs.mkdirSync(dir, {recursive: true});
 
+  await ensureBrowser({chromeMode});
   const serveUrl = await bundle({entryPoint: path.resolve("src/index.ts")});
-  const composition = await selectComposition({serveUrl, id: compId, chromiumOptions});
+  const composition = await selectComposition({serveUrl, id: compId, chromiumOptions, chromeMode});
   // MAX_FRAMES: hanya untuk tes cepat (render N frame pertama saja).
   const total = Math.min(composition.durationInFrames, Number(process.env.MAX_FRAMES) || Infinity);
   const per = Math.ceil(total / count);
@@ -49,6 +52,7 @@ if (mode === "chunk") {
     separateAudioTo: path.join(dir, `audio-${id}.aac`),
     outputLocation: path.join(dir, `video-${id}.ts`),
     chromiumOptions,
+    chromeMode,
     concurrency: process.env.CONCURRENCY ? Number(process.env.CONCURRENCY) : null,
     timeoutInMilliseconds: 120000,
     onProgress: ({progress}) => {

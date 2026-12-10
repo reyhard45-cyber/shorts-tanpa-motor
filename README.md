@@ -19,11 +19,11 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
 7. **Overlay:** `Motor.tsx` berisi subtitle per kata (kalimat kecil di atas sudah dihapus atas permintaan user), panel "8 dari 10", dan semua audio.
 8. **Cek still:**
    ```
-   COMP=MotorShort node scripts/bridge-stills.mjs out/motor/x_ 100,400 0.5
+   COMP=MotorShort node scripts/bridge-stills.mjs out/motor/_cek/x_ 100,400 0.5
    ```
    Lalu gabungkan jadi lembar kontak:
    ```
-   python -I tools/sheet.py out/motor/x_ 100,400 out/motor/sheet.jpg
+   python -I tools/sheet.py out/motor/_cek/x_ 100,400 out/motor/_cek/sheet.jpg
    ```
 9. **Render:**
    ```
@@ -49,14 +49,15 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
   - Suara: `...python.exe -I tools/voice_kos_ep2.py` (id klip diawali `c`, hasil `src/videos/kos/voice_ep2.json`). Isti = Laura. Baris Adit (`c04`) diambil dari `public/voice/kos2/manual/adit_ep2.mp3` (rekaman web Tri Nugraha, hanya baris Ep 2); kalau file itu tidak ada, slotnya kosong dengan durasi perkiraan. Waktu per kata Adit diatur manual di `ADIT_SPLIT` (kosongkan kalau rekamannya diganti).
   - Baru di Ep 2: tampilan live Isti (`LiveUI`, kamera 3D = HP-nya, shot ditandai `live: true`), foto Reza dan Dina (`PhotoPost`: adegan foto dipasang jauh di luar set di `PHOTO`, overlay menyisakan jendela `WIN`), close-up dompet (`Wallet`, SVG).
   - Satu render 16 potongan memakan sekitar 150 menit kuota GitHub (dari 2.000 per bulan), jadi render setelah suara lengkap, bukan untuk pratinjau. Cek dulu lewat still.
-- **Episode 3 "Traktiran Dua Puluh Ribu" (animasi dan suara siap, belum dirender):** komposisi `KosEp3` (`src/videos/kos/Episode3.tsx`), naskah di `KOS-BU-ENDANG-S1.md`.
+- **Episode 3 "Traktiran Dua Puluh Ribu" (selesai, 8 Des 2026):** komposisi `KosEp3` (`src/videos/kos/Episode3.tsx`), naskah di `KOS-BU-ENDANG-S1.md`, hasil video `out/kos/ep3.mp4` (55,2 detik; render GitHub Actions 5 potongan = sekitar 22 menit).
+- **Episode 4 "Password WiFi" (animasi, suara, dan efek siap, 10 Des 2026):** komposisi `KosEp4` (`src/videos/kos/Episode4.tsx`), 84,8 detik. Suara: `tools/voice_kos_ep4.py` (di atas mesin `voice_kos2.py`), baris final ada di sana, bukan di naskah S1. Dua aturan penulisan yang ditetapkan dari telinga pemilik channel: **ATURAN LOGAT** (teks ke suara premade harus Indonesia murni: tanpa tag emosi Inggris, kata serapan dieja cara Indonesia seperti `pasword`/`waifai`, subtitle dikembalikan lewat `SUB_FIX`) dan **NASKAH LUWES** (kalimat seperti orang ngobrol, dengan partikel ya/lho/kok, bukan kalimat telegram). Tiga baris Adit dipotong dari rekaman web `public/voice/kos2/manual/semua_ep4.mp3`. Percobaan yang ditolak (voice changer dari satu suara, Gemini TTS, ejaan "Əndang") dicatat di komentar skrip. Efek suara: tiap adegan punya alas bunyi (musik, `jangkrik`, `burung`, `tegang`) dan aksen komedi (`tetot`, `womp`, `boing`, `kaching`, `notif`, `riser`, `dug`) dari `tools/sfx_kos.py`.
   - Suara: `...python.exe -I tools/voice_kos_ep3.py` (id klip diawali `d`, hasil `src/videos/kos/voice_ep3.json`, 55,1 detik). Tanpa Adit, jadi semua baris lewat Pool (Apri, Dina, Reza).
   - Set malam depan pagar = `buildStreet()` di file episode: set halaman `buildKos()` diputar 90 derajat dan dilihat dari luar pagar (koordinat jalan: tembok kos di z = -2, kamera di sisi +z), ditambah badan gedung, jalan, lampu jalan, bulan, gerobak nasi goreng dan penjual siluet. Bisa dipakai ulang untuk Ep 4 (kilas balik), 7, 10, 11.
   - Kalkulator HP (`Calc`, 2D): daftar `CALCS` berisi baris per tampilan (`at` = frame muncul, `strike` = dicoret). Dipakai tiga kali: hook, tagihan membengkak, dan 20.000 - 3.000.
   - Duduk di bangku pakai `SIT` (kaki 1.2 rad, bukan 1.45) supaya telapak sandal tidak menghadap lurus ke kamera. Tangan tokoh tidak sampai ke telinga kalau siku ditekuk: untuk menelepon, lengan diangkat hampir lurus ke atas (`ear` di `dina()`).
   - SFX baru: `tektek` (spatula di wajan) dari `tools/sfx_kos.py tektek`.
 - **Episode 1 v2 (arsip, digantikan v3):** komposisi `KosEp1V2` (`src/videos/kos/EpisodeV2.tsx`), suara dari `...python.exe -I tools/voice_kos2.py` (hasil di `public/voice/kos2/` dan `src/videos/kos/voice2.json`), hasil video `out/kos/ep1_v2.mp4`. Suara Adit dari take web ElevenLabs (Tri Nugraha, v4) di `public/voice/kos2/manual/adit.mp3`; titik potongnya di `ADIT_SEGS` (kosongkan kalau rekamannya diganti).
-  - Adit lewat Pool (7 Des 2026): `ADIT_ENGINE` di `voice_kos2.py`. `"manual"` (aktif) = rekaman Tri Nugraha +4 dari `manual/adit.mp3`. `"api"` = premade Liam lewat API/Pool, nada dinaikkan `ADIT_API_PITCH = 8` semitone; dicoba di ep1 v2 lalu **ditolak user ("pake liam ga cocok")**, hasilnya disimpan sebagai `out/kos/ep1_v2_adit_liam.mp4`. Voice library dan Voice Design ditolak lewat API di paket gratis, jadi baris Adit tiap episode dibuat manual di web ElevenLabs (semua baris Adit dalam satu teks, diberi jeda), disimpan ke `manual/adit.mp3`, lalu dipotong otomatis. Cadangan klip/timeline Tri ada di `out/kos/cadangan_adit_lama/`.
+  - Adit lewat Pool (7 Des 2026): `ADIT_ENGINE` di `voice_kos2.py`. `"manual"` (aktif) = rekaman Tri Nugraha +4 dari `manual/adit.mp3`. `"api"` = premade Liam lewat API/Pool, nada dinaikkan `ADIT_API_PITCH = 8` semitone; dicoba di ep1 v2 lalu **ditolak user ("pake liam ga cocok")**, hasilnya disimpan sebagai `out/kos/ep1_v2_adit_liam.mp4`. Voice library dan Voice Design ditolak lewat API di paket gratis, jadi baris Adit tiap episode dibuat manual di web ElevenLabs (semua baris Adit dalam satu teks, diberi jeda), disimpan ke `manual/adit.mp3`, lalu dipotong otomatis. Cadangan klip/timeline Tri ada di `out/kos/_suara-coba/cadangan_adit_lama/`.
   - Akun ElevenLabs: `voice.py`, `voice_kos.py`, `voice_kos2.py` lewat **ElevenLabs Pool** (`D:\Project 2\elevenlabs-pool`, http://localhost:8787) kalau Pool jalan, jadi kredit diambil dari akun mana pun yang masih ada sisa; kalau tidak, pakai key `../video-tanpa-motor/.env`. Logikanya di `../video-tanpa-motor/tools/el_pool.py` (`ELEVENLABS_POOL=off` untuk memaksa pakai key `.env`). `voice_design_kos.py` sengaja tetap pakai key `.env` langsung (desain + simpan voice harus di akun yang sama).
   - Suara = ElevenLabs (`ENGINE = "elevenlabs"`). VoiceStudio/OmniVoice dicoba 4–5 Des 2026 lalu ditolak user ("jelek banget"); aplikasi, model, skrip Colab dan semua file suaranya sudah dihapus. Cabang kode `ENGINE = "voicestudio"` di `voice_kos2.py` sudah tidak bisa dipakai (folder sumbernya tidak ada).
   - Render:
@@ -71,10 +72,10 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
     ```
     npx remotion render src/index.ts KosEp1 out/kos/ep1.mp4 --gl=angle --concurrency=2 --crf=18
     ```
-- Storyboard: komposisi `KosBoard`, dengan frame N = shot N. Hasilnya di `out/kos/b*.jpg` dan `out/kos/board.jpg`.
+- Storyboard: komposisi `KosBoard`, dengan frame N = shot N. Hasilnya di `out/kos/_cek/ep1-v1/b*.jpg` dan `board.jpg` di folder yang sama.
 - Membuat lembar kontak:
   ```
-  COMP=KosBoard node scripts/bridge-stills.mjs out/kos/b 0,1,2,3,4,5 1
+  COMP=KosBoard node scripts/bridge-stills.mjs out/kos/_cek/ep1-v1/b 0,1,2,3,4,5 1
   ```
   Lalu jalankan `tools/sheet.py` dengan Python venv video-tanpa-motor (PIL hanya terpasang di venv itu).
 
@@ -99,7 +100,24 @@ Shorts vertikal 1080x1920, durasi 87 detik. Gayanya karakter kartun 2D ber-outli
 - Kuota gratis repo private 2.000 menit per bulan. Satu render memakan kuota sekitar jumlah potongan × menit per potongan.
 - Tes di laptop: `$env:MAX_FRAMES='60'; node scripts/cloud-render.mjs chunk KosEp1V2 0 2 D:\remotion-tmp\t` (ulang untuk indeks 1), lalu `node scripts/cloud-render.mjs combine D:\remotion-tmp\t out/tes.mp4`.
 
+## Render di Google Colab (GPU)
+- Satu perintah, merender **isi laptop apa adanya** (tidak perlu commit/push):
+  ```
+  node scripts/colab-render.mjs KosEp4 ep4
+  ```
+  Opsi: `--gpu L4|T4|A100` (bawaan L4, kalau penuh pindah ke T4), `--out kos/ep4.mp4`, `--crf 18`, `--frames 150` (tes cepat). Bisa juga dari Dashboard Konten, tahap Render → Colab GPU.
+- Urutannya: nyalakan VM → upload `src`, `public`, skrip, `package*.json` (tanpa `node_modules`, `out`, `.env`) → pasang Node 22 + `npm ci` (±2 menit) → render `GL=angle-egl CHROME_MODE=chrome-for-testing` → unduh ke `out/` lewat file `.part` → VM **selalu** dimatikan, juga kalau gagal, Ctrl+C, atau lewat 90 menit.
+- Tes 9 Des 2026, Ep 3 (1.653 frame) di L4: render 9m54s, gambar identik dengan render GitHub, file ±1,6x lebih besar. L4 = 2,73 unit/jam (±0,6 unit per episode), T4 = 1,32 unit/jam tapi hanya 2 CPU.
+- Butuh Colab CLI yang sudah login (`pip install google-colab-cli`, lalu `colab usage` sekali). Di Windows tidak didukung resmi, tapi new/upload/exec/download/stop jalan.
+- **Awas frame rusak:** render Ep 4 di Colab GPU (9 Des 2026) menghasilkan 39 dari 2.543 frame bergambar strip berulang (terlihat berkedip). Periksa setiap hasil render dengan `python -I -X utf8 tools/cek_kedip.py out/kos/epN.mp4`; kalau ada frame kedip, render ulang di GitHub Actions.
+
 ## Catatan
 - Bundle Remotion menumpuk di `D:\remotion-tmp`. Hapus folder `remotion-webpack-bundle-*` di sana kalau proyek sudah selesai dan tidak ada render yang berjalan.
 - Template asli (jembatan) ada di `src/videos/bridge/`. Engine-nya (tinta, lens blur, grade, shading, tekstur) diimpor langsung dari sana, jadi jangan dihapus.
 - Hindari brand nyata: jaket ojol teal generik, "STASIUN KAMPUNG", kereta tanpa logo.
+
+## Aturan folder `out/` (dirapikan 9 Des 2026)
+- `out/kos/` paling atas hanya berisi video (`epN.mp4`), thumbnail (`epN.thumb.jpg`), dan `dialog_preview_*.mp3`. Jangan pindahkan atau ganti nama video: Dashboard Konten mengenali video dari path-nya, jadi status upload hilang kalau path berubah.
+- Gambar cek/still/lembar kontak masuk ke `out/kos/_cek/<episode>/` (mis. `_cek/ep4/`), bukan ke `out/kos/` langsung.
+- Suara percobaan, audisi, dan cadangan masuk ke `out/kos/_suara-coba/`.
+- Daftar pemindahan 9 Des ada di `out/_pindahan-2026-12-09.csv` (kolom dari → ke) kalau perlu dikembalikan.

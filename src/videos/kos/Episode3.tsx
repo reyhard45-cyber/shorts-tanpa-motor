@@ -362,7 +362,7 @@ const wideTex = (key: string, ratio: number, draw: (g: CanvasRenderingContext2D,
   clothTex(key, (g, s) => { g.save(); g.scale(1 / ratio, 1); draw(g, s * ratio, s); g.restore(); }, 512);
 
 const KX = -1.1, KZ = -8.6;   // courtyard (x, z) -> street (KX - z, KZ + x): the gate ends up at x = -5.45..-1.9, z = -2
-function buildStreet() {
+export function buildStreet() {
   const root = new THREE.Group();
   const add = <T extends THREE.Object3D>(o: T) => { root.add(o); return o; };
 
@@ -538,7 +538,7 @@ const CamRig: React.FC<{ f: number }> = ({ f }) => {
   return null;
 };
 
-const NIGHT = "#10152f";
+export const NIGHT = "#10152f";
 const Scene: React.FC<{ f: number }> = ({ f }) => {
   const world = useMemo(() => buildStreet(), []);
   const cast = useMemo(() => ({ apri: new Warga(APRI), dina: new Warga({ ...DINA, prop: "hp" }), reza: new Warga({ ...REZA, prop: null }) }) as Record<Who, Warga>, []);

@@ -243,12 +243,145 @@ def tektek(d=1.3):
     return out
 
 
+def mobil(d=2.4):
+    """a small car starts and drives off: engine rumble rising in pitch, fading with distance (own rng)"""
+    r = np.random.default_rng(31)
+    t = t_(d)
+    f = 55 + 70 * np.clip(t / 1.2, 0, 1) ** 1.5
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    eng = sum(np.sin(ph * k) / k for k in (1, 2, 3, 4, 6)) * (0.75 + 0.25 * np.sin(ph * 0.5))
+    tyre = lowpass(r.normal(0, 1, len(t)), 0.08) * 1.5 * np.clip((t - 0.5) / 0.6, 0, 1)
+    env = np.minimum(1, t / 0.12) * np.clip(1.25 - t / d * 1.25, 0, 1) ** 1.4
+    return lowpass((eng * 0.5 + tyre) * env, 0.25)
+
+
+# ---------- Ep 4: aksen komedi + suasana (semua pakai rng sendiri supaya suara lama tidak berubah) ----------
+def tetot(d=0.75):
+    """wrong-answer buzzer: two flat nasal notes going down"""
+    out = np.zeros(int(d * SR))
+    for f, at, dur in [(233, 0.0, 0.28), (175, 0.3, 0.42)]:
+        tt = t_(dur)
+        saw = sum(np.sin(2 * np.pi * f * k * tt) / k for k in range(1, 9))
+        e = np.minimum(1, tt / 0.01) * np.minimum(1, (dur - tt) / 0.04)
+        place(out, np.tanh(saw * 1.5) * e, at)
+    return out
+
+
+def womp(d=2.05):
+    """sad trombone: wah, wah, wah, waaah"""
+    out = np.zeros(int(d * SR))
+    for m, at, dur in [(58, 0.0, 0.36), (57, 0.38, 0.36), (56, 0.76, 0.36), (55, 1.14, 0.88)]:
+        tt = t_(dur)
+        f = hz(m) * (1 - 0.03 * (tt / dur) ** 2) * (1 + (0.012 * np.sin(2 * np.pi * 5.5 * tt) if dur > 0.5 else 0))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        saw = sum(np.sin(ph * k) / k for k in range(1, 10))
+        wah = 0.35 + 0.65 * np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 0.6
+        e = np.minimum(1, tt / 0.03) * np.minimum(1, (dur - tt) / 0.08)
+        place(out, lowpass(saw, 0.22) * wah * e, at)
+    return out
+
+
+def boing(d=0.9):
+    """cartoon spring"""
+    t = t_(d)
+    f = 220 * (1 + 0.9 * t / d) + 90 * np.sin(2 * np.pi * 22 * t) * np.exp(-3 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.4 * np.sin(2 * ph)) * np.exp(-3.5 * t) * np.minimum(1, t / 0.005)
+
+
+def kaching(d=1.0):
+    """a coin drops into the piggy bank"""
+    r = np.random.default_rng(41)
+    out = np.zeros(int(d * SR))
+    tt = t_(0.05)
+    place(out, r.normal(0, 1, len(tt)) * np.exp(-90 * tt) * 0.6, 0)
+    place(out, bell(2093, 0.5, 9) * 0.8, 0.02)
+    place(out, bell(2637, 0.8, 6), 0.11)
+    place(out, bell(3136, 0.8, 6) * 0.6, 0.13)
+    return out
+
+
+def notif(d=0.7):
+    """chat notification: two quick high notes"""
+    out = np.zeros(int(d * SR))
+    place(out, bell(hz(88), 0.3, 9), 0)
+    place(out, bell(hz(93), 0.55, 7), 0.11)
+    return out
+
+
+def riser(d=1.0):
+    """tension riser that cuts off (right before a shout)"""
+    r = np.random.default_rng(43)
+    t = t_(d)
+    f = 300 * (1400 / 300) ** (t / d)
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    n = r.normal(0, 1, len(t))
+    air = lowpass(n, 0.5) - lowpass(n, 0.1)
+    return (tone * 0.6 + air * 0.8) * (t / d) ** 2
+
+
+def dug(d=1.0):
+    """deep comedic boom (with harmonics so phone speakers still play it)"""
+    r = np.random.default_rng(47)
+    t = t_(d)
+    ph = 2 * np.pi * np.cumsum(45 + 110 * np.exp(-9 * t)) / SR
+    body = np.tanh(3 * np.sin(ph)) + 0.4 * np.sin(2 * ph)
+    return body * np.exp(-4.5 * t) + r.normal(0, 1, len(t)) * np.exp(-200 * t) * 0.5
+
+
+def jangkrik(d=8.0):
+    """night crickets (loopable ambience)"""
+    r = np.random.default_rng(53)
+    t = t_(d)
+    out = np.zeros_like(t)
+    for f, period, rate, g, off in [(4300, 0.5, 55, 0.5, 0.0), (3700, 0.8, 48, 0.3, 0.27), (4750, 1.0, 60, 0.18, 0.61)]:
+        tm = (t + off) % period
+        chirp = (tm < 0.075) * np.maximum(0, np.sin(2 * np.pi * rate * tm)) ** 2
+        out += np.sin(2 * np.pi * f * t) * chirp * g
+    return out + lowpass(r.normal(0, 1, len(t)), 0.02) * 0.25
+
+
+def burung(d=8.0):
+    """morning birds: scattered little tweets"""
+    r = np.random.default_rng(59)
+    out = np.zeros(int(d * SR))
+    at = 0.2
+    while at < d - 0.8:
+        f0, sweep = r.uniform(2800, 4600), r.uniform(-900, 900)
+        g = r.uniform(0.4, 1.0)
+        for k in range(int(r.integers(1, 4))):
+            dur = r.uniform(0.07, 0.14)
+            tt = t_(dur)
+            f = f0 + sweep * tt / dur + 150 * np.sin(2 * np.pi * 40 * tt)
+            place(out, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / dur) ** 2 * g, at + k * 0.16)
+        at += r.uniform(0.5, 1.3)
+    fade = int(1.2 * SR)
+    out[-fade:] *= np.linspace(1, 0, fade)
+    return out
+
+
+def tegang(d=16.0):
+    """tension drone with a slow heartbeat (under "Ibu serius")"""
+    t = t_(d)
+    drone = (np.sin(2 * np.pi * 110 * t) + np.sin(2 * np.pi * 116.54 * t) + 0.5 * np.sin(2 * np.pi * 220 * t + 0.6 * np.sin(2 * np.pi * 0.7 * t))
+             + 0.25 * np.sin(2 * np.pi * 329.63 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.4 * t))
+    out = drone * 0.5
+    for at in np.arange(0.6, d - 1.2, 1.1):
+        for dt, g in ((0, 1.0), (0.22, 0.6)):
+            tt = t_(0.3)
+            ph = 2 * np.pi * np.cumsum(60 + 70 * np.exp(-14 * tt)) / SR
+            place(out, np.tanh(2 * np.sin(ph)) * np.exp(-12 * tt) * g * 0.8, at + dt)
+    return out * np.minimum(1, t / 1.5) * np.minimum(1, (d - t) / 1.0)
+
+
 if __name__ == "__main__":
     import sys
     only = set(sys.argv[1:])
     ALL = [("bgm", bgm, 0.8), ("love", love, 0.8)] + [(n, fn, 0.9) for n, fn in [
         ("creak", creak), ("chime", chime), ("scratch", scratch), ("kick", kick), ("splash", splash),
-        ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek)]]
+        ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek), ("mobil", mobil),
+        ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug)]]
+    ALL += [("jangkrik", jangkrik, 0.5), ("burung", burung, 0.5), ("tegang", tegang, 0.8)]
     for name, fn, gain in ALL:
         if not only or name in only:
             write(name, fn(), gain)
