@@ -24,8 +24,9 @@ v.PREVIEW = v.ROOT / "out" / "kos" / "dialog_preview_ep4.mp3"
 v.ADIT_ENGINE = "manual"
 v.ADIT_SRC = v.OUT_DIR / "manual" / "adit_ep4.mp3"
 v.ADIT_SEGS = []       # potong otomatis dari jeda hening (tiga baris)
-v.TAIL_S = 5.6         # kartu akhir: ajakan "kasih nama WiFi di komen" (butuh waktu baca) + sekilas Bagian 5
+v.TAIL_S = 1.5         # sisa kartu akhir sesudah bisikan Bu Endang (e21)
 v.LINE_SPEED = {}
+v.LINE_GAIN = {"e21": 9}   # bisikan: dikeraskan supaya terdengar di atas sting kartu akhir
 
 # ATURAN LOGAT (ditetapkan 9 Des 2026 dari telinga user): suara premade jadi berlogat Inggris begitu teks yang dikirim
 # memuat bahasa Inggris. User menilai baris polos berbahasa Indonesia ("Endang cantik.", "Bu Endang kirim ke aku
@@ -75,6 +76,10 @@ v.LINES = [
     ("e18", "endang", 0.50, "Ibu serius, lho, Apri. Kalau akhir bulan belum lunas, kamarmu Ibu kasih ke orang lain. Udah ada yang nanya, kok."),
     ("e19", "apri", 0.35, "Siapa, Bu?"),
     ("e20", "endang", 0.70, "Yang ganteng itu, lho."),
+    # kartu akhir (permintaan user 10 Des: "pake suara bisik bu endang juga"): Bu Endang berbisik mengajak penonton memberi
+    # nama WiFi. Satu-satunya baris bertag Inggris: tanpa [whispers] suaranya tidak berbisik, dan bisikan Bu Endang di Ep 1
+    # ("[whispers] Neng... itu siapa?") dibuat dengan cara yang sama. Tidak bersubtitle (kartunya sudah berisi tulisan).
+    ("e21", "endang", 1.30, "[whispers] Sst... bantuin Ibu, dong. Nama waifai berikutnya apa, ya? Tulis di komen."),
 ]
 
 # ---------- baris dengan pembuka yang dipotong ----------

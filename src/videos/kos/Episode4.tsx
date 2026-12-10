@@ -843,7 +843,7 @@ const SFX: [number, string, number][] = [
   ...PARTS.map(([, w]) => [W("e13", w) - 1, "pop", 0.3] as [number, string, number]),
   [S("e13b") - 2, "thud", 0.35], [E("e13b") + 1, "boing", 0.4], [SROOT + 4, "srooot", 0.85], [JOIN + 15, "chime", 0.45],
   [DOOR4, "creak", 0.5], [TAPF, "pop", 0.45], [DROP, "thud", 0.5], [DROP + 16, "ding", 0.55], [DROP + 16, "dug", 0.6], [S("e17") - 28, "riser", 0.4], [S("e17") - 1, "kick", 0.45],
-  [STOP_BGM, "scratch", 0.55], [REACT, "dug", 0.45], [W("e20", "ganteng"), "chime", 0.35], [END_CARD, "sting", 0.75],
+  [STOP_BGM, "scratch", 0.55], [REACT, "dug", 0.45], [W("e20", "ganteng"), "chime", 0.35], [END_CARD, "sting", 0.5],
   ...NAME_CARDS.map((n) => [n.at, "pop", 0.4] as [number, string, number]),
 ];
 

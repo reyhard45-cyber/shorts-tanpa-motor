@@ -113,6 +113,7 @@ TAIL_S = 3.2  # kartu hitam "BAGIAN 2"
 # premade v4 bicara lambat untuk sitkom: klip asli (raw/) dipercepat SPEED tanpa mengubah nada, jeda depan dipangkas
 SPEED = 1.12
 LINE_SPEED = {"a23": 1.0}  # baris yang kata kuncinya harus jelas tidak dipercepat
+LINE_GAIN = {}  # dB per baris, untuk bisikan yang terlalu pelan (dibatasi supaya puncaknya tidak pecah)
 # ejaan fonetik buat TTS -> ejaan yang tampil di subtitle
 SUB_FIX = {"Hape": "HP"}
 RAW = OUT_DIR / "raw"
@@ -381,7 +382,8 @@ def main():
         lead = max(0.0, (c["words"][0]["t"] if c["words"] else 0.0) - 0.05)
         sp = LINE_SPEED.get(lid, SPEED)
         pitch = ADIT_API_PITCH if who == "adit" else 0
-        key = f"{c['hash']}|{sp}|{lead:.3f}" + (f"|p{pitch}|g{ADIT_API_GAIN_DB}" if pitch else "")
+        naik = LINE_GAIN.get(lid, 0)
+        key = f"{c['hash']}|{sp}|{lead:.3f}" + (f"|p{pitch}|g{ADIT_API_GAIN_DB}" if pitch else "") + (f"|v{naik}" if naik else "")
         if c.get("proc", {}).get("key") == key and (OUT_DIR / f"{lid}.mp3").exists():
             continue
         r = 2 ** (pitch / 12)  # nada naik lewat asetrate, lalu tempo dikembalikan (dan dipercepat sp) lewat atempo
@@ -393,6 +395,13 @@ def main():
             gain = min(ADIT_API_GAIN_DB, 20 * math.log10(0.89 / max(peak, 1e-6)))
             af += f",volume={gain:.2f}dB"
             print(f"{lid} (Adit, Liam +{pitch}): puncak {peak:.2f} -> {gain:+.1f} dB")
+        if naik:
+            import math
+
+            puncak = float(abs(load_pcm(RAW / f"{lid}.mp3")[0]).max())
+            naik = min(naik, 20 * math.log10(0.89 / max(puncak, 1e-6)))
+            af += f",volume={naik:.2f}dB"
+            print(f"{lid}: dikeraskan {naik:+.1f} dB (puncak asal {puncak:.2f})")
         ffmpeg("-loglevel", "error", "-y", "-ss", f"{lead}", "-i", str(RAW / f"{lid}.mp3"), "-af", af, "-b:a", "160k", str(OUT_DIR / f"{lid}.mp3"))
         words = [{"t": round((w["t"] - lead) / sp, 3), "e": round((w["e"] - lead) / sp, 3), "w": w["w"]} for w in c["words"]]
         end = (words[-1]["e"] if words else (c["dur"] - lead) / sp) + 0.12
