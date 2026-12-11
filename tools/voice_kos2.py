@@ -44,6 +44,7 @@ PEMERAN_INDO = {
     "dina": ("8gyW5JRM2tmNZd69QqSq", 0.5),    # Citra - Lively and Relatable
     "endang": ("33CcLXrtC3da6JgG9rLB", 0.5),  # Sekar - Sassy and Dramatic
     "reza": ("ZCzIM36vXq7uJIio9s8g", 0.5),    # Rizky - Upbeat and Persuasive
+    "isti": ("qXOoUJU1h7AiwSe4ltRA", 0.5),    # Zulfa - Upbeat (dipilih user 12 Des 2026 dari audisi_isti.mp3, kandidat 1)
 }
 ADIT_INDO = ("lFjzhZHq0NwTRiu2GQxy", 0.5)     # Tri Nugraha, +4 semitone; tidak perlu lagi ditempel manual di web
 ADIT_SRC = OUT_DIR / "manual" / "adit.mp3"

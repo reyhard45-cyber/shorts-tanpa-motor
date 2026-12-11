@@ -16,9 +16,7 @@ import voice_kos2 as v
 v.JSON_OUT = v.ROOT / "src" / "videos" / "kos" / "voice_ep6.json"
 v.PREVIEW = v.ROOT / "out" / "kos" / "dialog_preview_ep6.mp3"
 v.pakai_pemeran_indo()
-# Isti: suara SEMENTARA (kandidat 1 dari out/kos/_suara-coba/audisi_isti.mp3: Zulfa, Aita, Zulsyifah) sampai pemilik
-# channel memilih. Sesudah dipilih, pindahkan ke PEMERAN_INDO di voice_kos2.py.
-v.VOICES["isti"] = ("qXOoUJU1h7AiwSe4ltRA", 0.5)   # Zulfa - Upbeat
+# Isti = Zulfa (kandidat 1 dari out/kos/_suara-coba/audisi_isti.mp3), dipilih user 12 Des 2026; ada di PEMERAN_INDO.
 v.TAIL_S = 4.0         # kartu akhir "Yang punya AKUN atau yang KERJA?"
 v.LINE_SPEED = {}
 v.LINE_GAIN = {}
