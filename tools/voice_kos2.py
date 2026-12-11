@@ -35,6 +35,17 @@ VOICES = {
     "dina": ("EXAVITQu4vr4xnSDxMaL", 0.30),   # Sarah
     "reza": ("iP95p4xoKVk53GoZ742B", 0.30),   # Chris
 }
+# PEMERAN INDONESIA (dipilih user 11 Des 2026 dari klip audisi, berlaku MULAI EP 5; Ep 1-4 tetap premade di atas).
+# Voice library ElevenLabs, penutur Indonesia, bisa lewat API sejak user berlangganan Starter (akun Pool "akuncreator").
+# Karena penuturnya Indonesia, aturan logat untuk premade TIDAK berlaku: tag emosi berbahasa Inggris dipakai di tiap
+# baris dan kata serapan dieja biasa, persis cara klip audisi dibuat. Stability 0.5 seperti audisi.
+PEMERAN_INDO = {
+    "apri": ("qqm4QGrQMDAtp2MK9OlV", 0.5),    # Ipin - Conversational
+    "dina": ("8gyW5JRM2tmNZd69QqSq", 0.5),    # Citra - Lively and Relatable
+    "endang": ("33CcLXrtC3da6JgG9rLB", 0.5),  # Sekar - Sassy and Dramatic
+    "reza": ("ZCzIM36vXq7uJIio9s8g", 0.5),    # Rizky - Upbeat and Persuasive
+}
+ADIT_INDO = ("lFjzhZHq0NwTRiu2GQxy", 0.5)     # Tri Nugraha, +4 semitone; tidak perlu lagi ditempel manual di web
 ADIT_SRC = OUT_DIR / "manual" / "adit.mp3"
 # Titik potong manual (detik) untuk take web 3 Des 2026 (ElevenLabs v4, Tri Nugraha). Jeda di dalam teriakan
 # a05 lebih panjang daripada jeda antar baris, jadi pemotong otomatis salah gabung. Kosongkan list ini kalau
@@ -113,6 +124,7 @@ TAIL_S = 3.2  # kartu hitam "BAGIAN 2"
 # premade v4 bicara lambat untuk sitkom: klip asli (raw/) dipercepat SPEED tanpa mengubah nada, jeda depan dipangkas
 SPEED = 1.12
 LINE_SPEED = {"a23": 1.0}  # baris yang kata kuncinya harus jelas tidak dipercepat
+WHO_SPEED = {}  # kecepatan per tokoh (kalah oleh LINE_SPEED); diisi pakai_pemeran_indo()
 LINE_GAIN = {}  # dB per baris, untuk bisikan yang terlalu pelan (dibatasi supaya puncaknya tidak pecah)
 # ejaan fonetik buat TTS -> ejaan yang tampil di subtitle
 SUB_FIX = {"Hape": "HP"}
@@ -186,6 +198,16 @@ def spread_words(text, sa, sb):
         out.append({"t": round(pos, 3), "e": round(e, 3), "w": w})
         pos = e
     return out
+
+
+def pakai_pemeran_indo():
+    """episode baru (mulai Ep 5): semua tokoh dari voice library Indonesia, Adit ikut lewat API"""
+    global VOICES, ADIT_ENGINE, ADIT_API, ADIT_API_PITCH, ADIT_API_GAIN_DB, WHO_SPEED
+    VOICES = dict(PEMERAN_INDO)
+    # Apri (Ipin) dipakai pada kecepatan aslinya: permintaan user 11 Des 2026 sesudah mendengar dialog Ep 5
+    # ("apri pake opsi 3 tapi yg ori" = tanpa dipercepat). Tokoh lain tetap SPEED.
+    WHO_SPEED = {"apri": 1.0}
+    ADIT_ENGINE, ADIT_API, ADIT_API_PITCH, ADIT_API_GAIN_DB = "api", ADIT_INDO, 4, 0.0
 
 
 def api_voice(who):
@@ -380,7 +402,7 @@ def main():
             continue
         c = cache[lid]
         lead = max(0.0, (c["words"][0]["t"] if c["words"] else 0.0) - 0.05)
-        sp = LINE_SPEED.get(lid, SPEED)
+        sp = LINE_SPEED.get(lid, WHO_SPEED.get(who, SPEED))
         pitch = ADIT_API_PITCH if who == "adit" else 0
         naik = LINE_GAIN.get(lid, 0)
         key = f"{c['hash']}|{sp}|{lead:.3f}" + (f"|p{pitch}|g{ADIT_API_GAIN_DB}" if pitch else "") + (f"|v{naik}" if naik else "")
@@ -394,7 +416,7 @@ def main():
             peak = float(abs(load_pcm(RAW / f"{lid}.mp3")[0]).max())
             gain = min(ADIT_API_GAIN_DB, 20 * math.log10(0.89 / max(peak, 1e-6)))
             af += f",volume={gain:.2f}dB"
-            print(f"{lid} (Adit, Liam +{pitch}): puncak {peak:.2f} -> {gain:+.1f} dB")
+            print(f"{lid} (Adit lewat API, +{pitch}): puncak {peak:.2f} -> {gain:+.1f} dB")
         if naik:
             import math
 

@@ -374,13 +374,23 @@ def tegang(d=16.0):
     return out * np.minimum(1, t / 1.5) * np.minimum(1, (d - t) / 1.0)
 
 
+def tit(d=0.22):
+    """meteran token yang hampir habis: satu bip pendek bernada tinggi (Ep 5)"""
+    t = t_(0.11)
+    x = np.sign(np.sin(2 * np.pi * 2050 * t)) * 0.6 + np.sin(2 * np.pi * 4100 * t) * 0.25
+    x *= np.minimum(1, t / 0.004) * np.minimum(1, (0.11 - t) / 0.02)
+    out = np.zeros(int(d * SR))
+    place(out, x, 0)
+    return out
+
+
 if __name__ == "__main__":
     import sys
     only = set(sys.argv[1:])
     ALL = [("bgm", bgm, 0.8), ("love", love, 0.8)] + [(n, fn, 0.9) for n, fn in [
         ("creak", creak), ("chime", chime), ("scratch", scratch), ("kick", kick), ("splash", splash),
         ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek), ("mobil", mobil),
-        ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug)]]
+        ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug), ("tit", tit)]]
     ALL += [("jangkrik", jangkrik, 0.5), ("burung", burung, 0.5), ("tegang", tegang, 0.8)]
     for name, fn, gain in ALL:
         if not only or name in only:

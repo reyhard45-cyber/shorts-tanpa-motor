@@ -154,6 +154,40 @@ TAG_ID = {
 #                    Indonesia; teksnya out/kos/ep4_teks_web.txt), lalu tiap baris tokoh lain diubah warna suaranya
 #                    lewat voice changer (speech-to-speech) ke suara premade tokoh itu. Logat dan irama ikut rekaman.
 #                    Baris Adit dipotong langsung dari rekaman yang sama (+4 semitone seperti biasa).
+#   --varian indo  = PEMERAN INDONESIA (11 Des 2026). User berlangganan Starter di akun Pool "akuncreator", jadi voice
+#                    library bisa dipakai lewat API. Dari klip audisi (out/kos/_suara-coba/audisi_<tokoh>.mp3: suara
+#                    sekarang lalu 3 kandidat) user memilih: Apri 3, Dina 2, Bu Endang 1, Reza 3. Adit tetap Tri Nugraha,
+#                    sekarang lewat API (+4 semitone) dan tidak lagi ditempel manual di web. Semua penutur Indonesia,
+#                    jadi ATURAN LOGAT tidak berlaku di varian ini: tag emosi dipakai lagi dan "password WiFi" dieja
+#                    biasa (TEKS_INDO), persis cara klip audisi dibuat. Stability 0.5 seperti audisi.
+# pemerannya: v.PEMERAN_INDO dan v.ADIT_INDO di voice_kos2.py (dipakai sebagai bawaan mulai Ep 5)
+TEKS_INDO = {
+    "e01": "[exasperated] Papan nunggak aja belum cukup? Sekarang WiFi juga?",
+    "e02": "[scoffs] Suka sama Dina? Nggak lah. Gila apa.",
+    "e03": "[disappointed] Oh... sayang banget.",
+    "e04": "[confused] Lho... sayang kenapa?",
+    "e05": "[mutters] Coba password yang lama.",
+    "e05b": "Endang cantik.",
+    "e06": "[pleading] Endang cantik pisan.",
+    "e07": "[sighs] Yah... dirayu juga nggak mempan.",
+    "e08": "[curious] Bang Apri nyari password, ya?",
+    "e09": "[hopeful] Kamu tahu, ya? Nih, Abang kasih seribu.",
+    "e10": "[casually] Nggak tahu. Aku juga nggak dikasih. Katanya kebanyakan main game.",
+    "e11a": "[deadpan] Ya udah, balikin seribunya.",
+    "e11b": "[smug] Nggak bisa. Udah masuk celengan.",
+    "e12": "[cheerfully] Apri, mau password WiFi, nggak?",
+    "e12b": "Bu Endang kirim ke aku semalam.",
+    "e13": "[reading slowly] Apri... bayar... kos... tiga... bulan.",
+    "e13b": "[awkward] Oh.",
+    "e14": "[nervous] Itu... password motivasi. Biar aku semangat bayarnya.",
+    "e15": "[gently] Semangat, ya, Apri.",
+    "e16": "[smug] Udah nyambung, Apri? Bagus. Sekarang Ibu ganti lagi, ya.",
+    "e17": "[shouts] BU!",
+    "e18": "[serious] Ibu serius, lho, Apri. Kalau akhir bulan belum lunas, kamarmu Ibu kasih ke orang lain. Udah ada yang nanya, kok.",
+    "e19": "[nervous] Siapa, Bu?",
+    "e20": "[teasing] Yang ganteng itu, lho.",
+    "e21": "[whispers] Sst... bantuin Ibu, dong. Nama WiFi berikutnya apa, ya? Tulis di komen.",
+}
 VARIAN = sys.argv[sys.argv.index("--varian") + 1] if "--varian" in sys.argv else None
 
 # rekaman web semua baris (9 Des 2026) dan potongan tiap baris, urut seperti v.LINES. Jeda antarparagraf hampir sama
@@ -218,6 +252,12 @@ def pakai_varian(nama):
     v.JSON_OUT = v.OUT_DIR / f"voice_ep4_{nama}.json"
     v.PREVIEW = v.ROOT / "out" / "kos" / "_suara-coba" / f"dialog_ep4_{nama}.mp3"
     v.RAW.mkdir(parents=True, exist_ok=True)
+    if nama == "indo":   # pemeran lain semua: tidak ada klip utama yang bisa dipakai ulang, tidak ada baris berpembuka
+        v.pakai_pemeran_indo()
+        PRIMED.clear()
+        assert set(TEKS_INDO) == {l[0] for l in v.LINES}
+        v.LINES = [(lid, who, gap, TEKS_INDO[lid]) for lid, who, gap, _ in v.LINES]
+        return
     if nama != "sts" and not v.CACHE.exists():   # bibit: klip utama, supaya baris yang teksnya sama tidak memotong kredit lagi
         utama = json.loads(utama_cache.read_text(encoding="utf-8"))
         bibit = {}
