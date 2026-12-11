@@ -384,14 +384,53 @@ def tit(d=0.22):
     return out
 
 
+def _lowpass(x, k):
+    """one-pole low-pass, k in (0, 1]: smaller = darker"""
+    y = np.empty_like(x)
+    acc = 0.0
+    for i, v_ in enumerate(x):
+        acc += k * (v_ - acc)
+        y[i] = acc
+    return y
+
+
+def hujan(d=8.0):
+    """hujan deras yang bisa di-loop (Ep 6): desis lebar + tetes acak, ujungnya disambung halus"""
+    r = np.random.default_rng(61)
+    n = int(d * SR)
+    w = r.normal(0, 1, n)
+    hiss = w - _lowpass(w, 0.25)                    # buang bagian rendah: desis
+    body = _lowpass(r.normal(0, 1, n), 0.06) * 2.5   # gemuruh atap
+    x = hiss * 0.5 + body
+    for _ in range(260):                             # tetes di genteng / lantai
+        i = int(r.integers(0, n - 400))
+        t = np.arange(400) / SR
+        x[i:i + 400] += np.sin(2 * np.pi * r.uniform(1800, 5200) * t) * np.exp(-t * 90) * r.uniform(0.3, 1.0)
+    x *= 1 + 0.12 * np.sin(2 * np.pi * np.arange(n) / n * 3)
+    f = int(0.4 * SR)                                # sambungan loop
+    ramp_ = np.linspace(0, 1, f)
+    x[:f] = x[:f] * ramp_ + x[-f:] * (1 - ramp_)
+    return x[:n - f]
+
+
+def petir(d=2.6):
+    """petir: retakan pendek lalu gemuruh rendah yang memudar (Ep 6)"""
+    r = np.random.default_rng(67)
+    t = t_(d)
+    crack = r.normal(0, 1, len(t)) * np.exp(-t * 28) * 0.9
+    rumble = _lowpass(r.normal(0, 1, len(t)), 0.012) * 14 * np.exp(-t * 1.5) * np.minimum(1, t / 0.05)
+    rumble *= 1 + 0.5 * np.sin(2 * np.pi * 5 * t) * np.exp(-t * 2)
+    return crack + rumble
+
+
 if __name__ == "__main__":
     import sys
     only = set(sys.argv[1:])
     ALL = [("bgm", bgm, 0.8), ("love", love, 0.8)] + [(n, fn, 0.9) for n, fn in [
         ("creak", creak), ("chime", chime), ("scratch", scratch), ("kick", kick), ("splash", splash),
         ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek), ("mobil", mobil),
-        ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug), ("tit", tit)]]
-    ALL += [("jangkrik", jangkrik, 0.5), ("burung", burung, 0.5), ("tegang", tegang, 0.8)]
+        ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug), ("tit", tit), ("petir", petir)]]
+    ALL += [("jangkrik", jangkrik, 0.5), ("burung", burung, 0.5), ("tegang", tegang, 0.8), ("hujan", hujan, 0.5)]
     for name, fn, gain in ALL:
         if not only or name in only:
             write(name, fn(), gain)
