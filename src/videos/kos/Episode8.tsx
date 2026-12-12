@@ -1,8 +1,7 @@
-// "Kos Bu Endang" Bagian 8: "Undangan Nikah" (naskah revisi 11 Des 2026 di KOS-BU-ENDANG-S1.md). 1080x1920, 30 fps.
-// Timing comes from voice_ep8.json (tools/voice_kos_ep8.py). Same engine as Episode5-7. Info + debate: the ".apk wedding
-// invitation" scam. Bu Endang is about to open one, Apri stops her; she owes him now, but his arrears stay.
-// In front of the terrace at night. New here: the chat screen (2D, generic chat app), the ".apk" insert, the three steps,
-// the block dialog, and a phone in Bu Endang's left hand (her right keeps the centong).
+// "Kos Bu Endang" Ep 8 "Dituduh Maling" (pola cerita tuduhan): Apri is accused of emptying Bu Endang's bank account, and
+// clears himself with one useful trick: Setelan -> Izin aplikasi -> SMS. Told by Apri in voice-over ("narasi" lines: his
+// mouth stays shut) with a handful of spoken lines. Short shots, one per sentence; each shot states who is on stage and how.
+// Timing: Episode8Time.ts. 2D layers: Episode8UI.tsx. Voices: tools/voice_kos_ep8.py.
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
@@ -10,262 +9,266 @@ import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
 import { BloomEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from "postprocessing";
-import { loadFont } from "@remotion/google-fonts/Fredoka";
-import { APRI, BU_ENDANG } from "../warga/cast";
+import { ADIT, APRI, BU_ENDANG, DINA, ISTI } from "../warga/cast";
 import { Expr } from "../warga/face";
-import { ArmPose, Pose, Warga, blinkAt, idlePose, mesh, rbox, toon, walkPose } from "../warga/rig";
+import { ArmPose, Pose, Warga, blinkAt, clothTex, cyl, idlePose, mesh, rbox, sphere, toon, walkPose } from "../warga/rig";
 import { buildKos } from "./set";
 import { buildBoard } from "./EpisodeV3";
-import voice from "./voice_ep8.json";
+import { CL, E, K, S, TOTAL, V3, W, bump, ease, lerp, lerp3, mixArm, pulse, seg, talking, voice } from "./Episode8Time";
+import { Overlays } from "./Episode8UI";
 
-const { fontFamily } = loadFont("normal", { weights: ["600", "700"], subsets: ["latin"] });
+export const KOS_EP8_FRAMES = TOTAL;
 
-export const KOS_EP8_FRAMES = voice.total;
+type Who = "apri" | "endang" | "dina" | "isti" | "adit";
+const WHO: Who[] = ["apri", "endang", "dina", "isti", "adit"];
 
-type V3 = [number, number, number];
-type Who = "apri" | "endang";
+// ---------- places ----------
+const A2: V3 = [-0.75, 0, -1.2];           // Apri and Bu Endang face to face (Dina borrows Apri's mark when he is out of shot)
+const E2: V3 = [0.75, 0, -1.2];
+const AG: V3 = [-0.3, 0, 0.6];             // the whole kos in one tall frame: the accused in front, the rest behind
+const IG: V3 = [-1.7, 0, -1.9];
+const DG: V3 = [0.55, 0, -2.2];
+const EG: V3 = [1.75, 0, -1.9];
+const KG: V3 = [-1.3, 0, 2.0];           // Adit, front left: short enough to hide nobody's face
+const EB: V3 = [1.9, 0, -1.9];             // Bu Endang under the board
+const BOARD_AT: V3 = [2.6, 2.76, -2.25];
+const TABLE: V3 = [-0.55, 0, -3.45];       // terrace table (router, and at night her phone) and her chair
+const CHAIR: V3 = [0.6, 0, -3.45];
+const FLOOR: V3 = [-1.45, -0.42, -2.95];   // Apri on the terrace floor, by the router
+const STAIR: V3 = [-6.35, 0.53, 0.2];      // Apri on the third step
+const KOPER_LAND: V3 = [-0.1, 0, 0.9];
+const KOPER_G: V3 = [0.6, 0, 1.2];
+const GATE: V3 = [5.9, 0, 2.55];
+const ROOM: V3 = [40, 0, 0];               // Apri's room, built far off to the side
+const stair = (u: number): V3 => [-6.35, 0.31 * (u + 1) + 0.06, 1.0 - u * 0.37];
 
-// ---------- helpers ----------
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-const seg = (f: number, a: number, b: number) => clamp01((f - a) / (b - a));
-const ease = (x: number) => x * x * (3 - 2 * x);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const line = (id: string) => voice.lines.find((l) => l.id === id)!;
-const S = (id: string) => line(id).start;
-const E = (id: string) => line(id).end;
-/** frame at which the n-th word starting with `w` begins in line `id` */
-const W = (id: string, w: string, n = 0) => line(id).words.filter((x) => x.w.toLowerCase().replace(/^\W+/, "").startsWith(w.toLowerCase()))[n].f;
-/** yaw that makes an actor at `a` face `b` (turn 0 = facing +z / the camera side) */
-const face = (a: V3, b: V3) => Math.atan2(b[0] - a[0], b[2] - a[2]);
-const lerpA = (a: number, b: number, t: number) => {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
-};
-/** 0 -> 1 -> 0 pulse: rises over [a, a+r], falls over [b, b+r] */
-const pulse = (f: number, a: number, b: number, r = 8) => ease(seg(f, a, a + r)) * (1 - ease(seg(f, b, b + r)));
-/** one sine bump over [a, a+len] */
-const bump = (f: number, a: number, len: number) => (f >= a && f < a + len ? Math.sin(seg(f, a, a + len) * Math.PI) : 0);
-const mixArm = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({ swing: lerp(a.swing ?? 0, b.swing ?? 0, t), raise: lerp(a.raise ?? 0, b.raise ?? 0, t), bend: lerp(a.bend ?? 0, b.bend ?? 0, t) });
-const CL = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-
-const talking = (who: Who, f: number) => {
-  for (const l of voice.lines) {
-    if (l.who !== who || f < l.start - 1 || f > l.end + 1) continue;
-    for (const w of l.words) if (f >= w.f && f <= w.e) return (f - w.f) % 6 < 4;
-  }
-  return false;
-};
-
-// ---------- key frames ----------
-const HOOK_END = W("i01", "Ibu") - 5;      // the chat screen -> Bu Endang, thumb on its way
-const APRI_IN = S("i02") - 14;
-const APRI_STOP = S("i02") + 6;
-const ARRIVE = S("i02") - 4;               // wide: Apri barges in
-const SWAT = W("i03", "Apa") + 3;          // the centong comes down on his hand
-const TO_END3 = W("i03", "Bayar") - 4;
-const TO_APRI4 = S("i04") - 5;
-const APK = W("i04", "Titik") - 5;         // insert: the end of the file name
-const CIRCLE = W("i04", "a-p") - 2;
-const IS_APP = W("i04", "Itu") - 2;
-const COMPARE = W("i04", "bukan") - 4;
-const TO_APRI5 = S("i05") - 4;
-const DRAIN = W("i05", "Tabungan") - 4;    // Bu Endang, and her savings going
-const AWAY = W("i06", "uang") - 4;         // wide: the phone held as far away as her arm goes
-const STEPS = S("i07") - 6;                // the three steps
-const BLOCK = E("i07") + 2;                // insert: she blocks the number
-const TO_END8 = S("i08") - 5;
-const TO_APRI9 = S("i09") - 5;
-const TO_END10 = S("i10") - 5;
-const REACT = E("i10") - 8;                // Apri, and his tea going down
-const ASK = S("i11") - 8;                  // Bu Endang to the lens
-const END_CARD = E("i11") + 12;
-
-// ---------- positions (the courtyard, right in front of the terrace) ----------
-const APRI_FROM: V3 = [-3.4, 0, -1.3];
-const APRI_AT: V3 = [-0.75, 0, -1.6];
-const ENDANG_AT: V3 = [0.7, 0, -1.6];
-
-type State = { vis: boolean; pos: V3; pose: Pose; expr: Expr; talk: boolean; tea?: number };
-const HIDDEN: State = { vis: false, pos: [0, -9, 0], pose: {}, expr: "netral", talk: false };
-
-// ---------- directors ----------
-function endang(f: number): State {
-  const t = f / 30;
-  const talk = talking("endang", f);
-  if (f >= END_CARD) return HIDDEN;
-  const base = idlePose(t, 3);
-  const PHONE: ArmPose = { swing: 0.75, raise: 0.0, bend: 1.45 };
-  const REST: ArmPose = { swing: 0.25, raise: 0.08, bend: 0.55 };
-  const lookPhone = Math.max(1 - ease(seg(f, ARRIVE, ARRIVE + 5)), pulse(f, TO_APRI4 + 20, DRAIN - 10, 8), pulse(f, BLOCK - 10, TO_END8 + 4, 6));
-  const toApri = Math.max(pulse(f, ARRIVE + 4, TO_APRI4 + 16, 6), pulse(f, AWAY + 8, BLOCK - 12, 8), pulse(f, S("i08") + 2, ASK - 6, 8));
-  const startle = bump(f, ARRIVE + 3, 10);
-  const swat = Math.max(bump(f, SWAT - 4, 10), bump(f, SWAT + 8, 10));
-  const shoo = pulse(f, W("i03", "Bayar") - 2, E("i03") + 4, 6);
-  const away = pulse(f, AWAY, STEPS + 6, 7);
-  const hug = pulse(f, W("i08", "Tabungan") - 4, TO_APRI9 + 10, 8);       // the phone, safe against her chest
-  const wag = pulse(f, W("i10", "Utang") - 3, E("i10") + 4, 5);
-  const ask = ease(seg(f, ASK - 2, ASK + 8));
-  let expr: Expr = "senyum";
-  if (f >= ARRIVE + 2) expr = "kaget";
-  if (f >= S("i03") - 2) expr = "kesal";
-  if (f >= TO_APRI4 + 10) expr = "malas";
-  if (f >= IS_APP) expr = "kaget";
-  if (f >= W("i05", "baca")) expr = "panik";
-  if (f >= STEPS) expr = "sedih";
-  if (f >= W("i07", "Kalau")) expr = "netral";
-  if (f >= TO_END8 - 2) expr = "senyum";
-  if (f >= W("i09", "tunggakan")) expr = "netral";
-  if (f >= W("i09", "dipotong")) expr = "malas";
-  if (f >= W("i10", "Utang") - 2) expr = "kesal";
-  if (f >= ASK - 2) expr = "netral";
-  if (f >= W("i11", "potong") + 8) expr = "senyum";
-  let armL = mixArm(PHONE, { swing: 0.35, raise: 1.4, bend: 0.1 }, away);
-  armL = mixArm(armL, { swing: 0.7, raise: -0.05, bend: 1.75 }, hug);
-  armL = mixArm(armL, { swing: 0.45, raise: 0.05, bend: 0.9 }, ease(seg(f, TO_APRI9 + 10, TO_APRI9 + 24)));
-  let armR = mixArm(REST, { swing: 1.5, raise: 0.35, bend: 0.2 }, swat);
-  armR = mixArm(armR, { swing: 0.5, raise: 1.1, bend: 0.3 }, shoo);
-  armR = mixArm(armR, { swing: 0.9, raise: 0.2, bend: 1.2 + Math.sin(t * 14) * 0.25 }, wag);
-  return { vis: true, pos: ENDANG_AT, pose: { ...base, turn: lerpA(-0.22, 0, ask), lean: -0.1 * away,
-    headTurn: -0.32 * toApri * (1 - ask) + 0.1 * lookPhone, headNod: 0.2 * lookPhone, headTilt: (base.headTilt ?? 0) + 0.1 * ask,
-    bob: (base.bob ?? 0) + startle * 0.07 + bump(f, AWAY, 10) * 0.05, armL, armR }, expr, talk };
-}
-
-function apri(f: number): State {
-  const t = f / 30;
-  const talk = talking("apri", f);
-  if (f < APRI_IN || f >= END_CARD) return HIDDEN;
-  const CUP: ArmPose = { swing: 0.6, raise: 0.05, bend: 1.4 };
-  const REACH: ArmPose = { swing: 1.15, raise: 0.45, bend: 0.25 };
-  if (f < APRI_STOP) {
-    const k = ease(seg(f, APRI_IN, APRI_STOP));
-    return { vis: true, pos: lerp3(APRI_FROM, APRI_AT, k), pose: { ...walkPose(f / 4, 1.3), turn: lerpA(face(APRI_FROM, APRI_AT), 0.3, ease(seg(f, APRI_STOP - 6, APRI_STOP))), leanFwd: 0.22, armR: CUP, armL: REACH }, expr: "panik", talk, tea: 0.5 };
-  }
-  const base = idlePose(t);
-  const reach = 1 - ease(seg(f, SWAT, SWAT + 5));
-  const recoil = bump(f, SWAT, 16);
-  const point = pulse(f, S("i04") - 2, APK + 6, 6);
-  const explain = pulse(f, TO_APRI5, DRAIN, 6);
-  const count = pulse(f, STEPS, BLOCK, 6);
-  const hope = pulse(f, TO_APRI9 - 4, S("i10") + 4, 8);
-  const droop = ease(seg(f, REACT + 2, REACT + 20));
-  const tea = 0.5 + 0.42 * ease(seg(f, TO_APRI9 + 4, TO_APRI9 + 36)) - 0.75 * ease(seg(f, REACT + 2, REACT + 22));
-  let expr: Expr = "panik";
-  if (f >= SWAT + 2) expr = "kaget";
-  if (f >= W("i03", "Bayar")) expr = "malas";
-  if (f >= S("i04") - 4) expr = "netral";
-  if (f >= STEPS) expr = "senyum";
-  if (f >= TO_APRI9 - 2) expr = "terpesona";
-  if (f >= S("i10") + 6) expr = "kaget";
-  if (f >= W("i10", "Utang")) expr = "sedih";
-  if (f >= ASK + 10) expr = "malas";
-  let armL: ArmPose = mixArm({ swing: 0.25, raise: 0.08, bend: 0.4 }, REACH, reach);
-  armL = mixArm(armL, { swing: 0.3, raise: 0.9, bend: 1.2 }, recoil);                       // ow
-  armL = mixArm(armL, { swing: 0.95, raise: 0.6, bend: 0.35 }, point);
-  armL = mixArm(armL, { swing: 0.7, raise: 0.35, bend: 1.2 + Math.sin(t * 8) * 0.15 }, explain);
-  armL = mixArm(armL, { swing: 0.7, raise: 0.3, bend: 1.3 + Math.sin(t * 9) * 0.12 }, count);
-  const armR = mixArm(CUP, { swing: 0.8, raise: 0.1, bend: 1.6 }, hope);
-  return { vis: true, pos: APRI_AT, pose: { ...base, turn: 0.25, lean: -0.14 * recoil, leanFwd: 0.1 * reach + 0.06 * hope,
-    bob: (base.bob ?? 0) + recoil * 0.05 + bump(f, TO_APRI9 + 2, 10) * 0.05, squash: (base.squash ?? 0) + 0.05 * droop,
-    headTurn: 0.3, headNod: 0.16 * droop, headTilt: (base.headTilt ?? 0) - 0.08 * hope, armL, armR }, expr, talk, tea };
-}
-
-const DIRECT: Record<Who, (f: number) => State> = { apri, endang };
+// ---------- arms ----------
+const CUP: ArmPose = { swing: 0.6, raise: 0.05, bend: 1.4 };
+const SIP: ArmPose = { swing: 0.95, raise: 0.05, bend: 1.9 };
+const PHONE: ArmPose = { swing: 0.75, raise: 0, bend: 1.45 };
+const REST: ArmPose = { swing: 0.25, raise: 0.08, bend: 0.55 };
+const POINT: ArmPose = { swing: 1.42, raise: 0.05, bend: 0.12 };
+const HUG: ArmPose = { swing: 0.7, raise: -0.05, bend: 1.75 };
+const FILM: ArmPose = { swing: 0.95, raise: 0.1, bend: 1.25 };
+const UP: ArmPose = { swing: 0.3, raise: 2.2, bend: 0.6 };
+const PALM: ArmPose = { swing: 0.35, raise: 1.1, bend: 1.0 };
+const EAR: ArmPose = { swing: 0.9, raise: 0.05, bend: 2.15 };
+const PIG_L: ArmPose = { swing: 0.75, raise: 0, bend: 1.25 };
+const PIG_R: ArmPose = { swing: 0.7, raise: -0.05, bend: 1.3 };
+const GIVE: ArmPose = { swing: 1.0, raise: 0.2, bend: 0.5 };
+const wag = (t: number): ArmPose => ({ swing: 0.9, raise: 0.2, bend: 1.2 + Math.sin(t * 14) * 0.25 });
 
 // ---------- shots ----------
+type Act = { pos: V3; turn?: number; expr: Expr; pose?: Pose; sit?: number; walk?: number; lie?: number; blink?: number; noProp?: boolean };
+type Stage = Partial<Record<Who, Act>>;
+/** phone: whose hand Bu Endang's phone is in ("dina" = she is on Dina's phone instead). board: 0 plain, 1 "MALING", 2 thicker, 3 cleared */
+type Props = { board?: number; boardPop?: number; koper?: { pos: V3; rot?: V3 }; phone?: "endang" | "dina" | "apri" | "meja" | "none"; glow?: number; pig?: boolean; uang?: V3; doors?: [number, number]; gate?: boolean; tangga?: boolean };
 type Cam = { pos: V3; look: V3; fov: number };
-type Shot = { from: number; a: Cam; b?: Cam; glow?: number; who?: Who; lock?: boolean };
-/** camera `dist` away from `target` at yaw `ang` (same convention as `face`), lens at height `y` */
+type LookName = "malam" | "siang" | "pagi" | "gelap" | "kamar";
+type Shot = { from: number; look: LookName; a: Cam; b?: Cam; bw?: boolean; wob?: boolean; cast: (f: number, d: number, k: number) => Stage; props?: (f: number, d: number, k: number) => Props };
+
 const around = (target: V3, ang: number, dist: number, y: number, lookY: number, fov: number): Cam => ({
   pos: [target[0] + Math.sin(ang) * dist, y, target[2] + Math.cos(ang) * dist], look: [target[0], lookY, target[2]], fov,
 });
-const push = (c: Cam, k = 0.9): Cam => ({ ...c, pos: lerp3(c.look, c.pos, k) as V3 });
+const push = (c: Cam, k = 0.92): Cam => ({ ...c, pos: lerp3(c.look, c.pos, k) });
+/** close-up of someone standing at `p`. `up` lowers the face in the frame (room for a caption), `h` is for short or seated people */
+const cu = (p: V3, ang: number, d = 5.3, up = 0, h = 0): Cam => around(p, ang, d, p[1] + 1.7 + up + h, p[1] + 1.55 + up + h, 30);
+const TWO = around([0, 0, -1.2], 0, 9.4, 1.7, 1.3, 32);
+const TWO_WIDE = around([0, 0, -0.6], 0, 10.6, 1.8, 1.2, 32);
+const GROUP: Cam = { pos: [0, 2.3, 12.2], look: [0, 1.5, -0.6], fov: 36 };
+const BOARD_CAM: Cam = { pos: [1.8, 2.0, 3.7], look: [2.3, 2.02, -2.2], fov: 30 };
+const BOARD_CU: Cam = { pos: [2.3, 2.7, 1.2], look: [2.6, 2.74, -2.25], fov: 30 };
+/** from the street, through the open gate */
+const GATE_CAM: Cam = { pos: [10.6, 1.25, 2.9], look: [5.6, 1.0, 2.55], fov: 30 };
+const TERRACE = around([0.05, 0, -3.4], 0.3, 7.6, 1.6, 1.0, 32);
+const TERRACE_FAR = around([0.05, 0, -3.4], -0.2, 9.5, 2.2, 1.2, 32);
+const TABLE_CU = around([TABLE[0] + 0.1, 0.75, TABLE[2] + 0.05], -0.35, 3.0, 1.5, 0.8, 30);
+const STAIR_CAM = around([-6.35, 1.5, -0.3], 0.45, 6.8, 2.4, 2.0, 32);
+const PIG_CAM: Cam = { pos: [A2[0] + 0.9, 1.55, A2[2] + 3.8], look: [A2[0] + 0.5, 1.15, A2[2] + 0.4], fov: 30 };
+const KOPER_CAM = around([0.15, 0, 0.9], 0.2, 5.2, 1.0, 0.95, 34);
+const LOOK_IN = around([0, 0, -1.3], 0, 9.8, 2.0, 1.45, 32);
+const day = (ang: number) => around([0, 0, -1.2], ang, 10.2, 1.8, 1.3, 32);
+const DOOR_CAM = around([0, 0, -2.4], 0, 10.4, 1.8, 1.35, 32);
+const ROOM_CAM: Cam = { pos: [ROOM[0], 7.6, 2.4], look: [ROOM[0], 0.4, -0.3], fov: 30 };
+const ROOM_NEAR: Cam = { pos: [ROOM[0], 5.4, 1.5], look: [ROOM[0], 0.4, -0.6], fov: 30 };
 
-/** `up` lifts the lens and its target together: the face sits lower, the top of the frame is free for a caption */
-const endCU = (ang: number, d: number, up = 0) => around(ENDANG_AT, ang, d, 1.72 + up, 1.6 + up, 30);
-const apriCU = (ang: number, d: number, up = 0) => around(APRI_AT, ang, d, 1.7 + up, 1.55 + up, 30);
-const TWO = around([0, 0, -1.6], 0, 9.4, 1.7, 1.3, 32);
-/** the two of them in the lower half, the top of the frame free for the list */
-const LOW: Cam = { pos: [0, 2.0, 7.6], look: [0, 2.15, -1.6], fov: 34 };
-/** a little to her side, so the arm she throws out stays in frame */
-const AWAY_CAM = around([0.4, 0, -1.6], 0, 10.2, 1.7, 1.35, 32);
-const RAW_SHOTS: Shot[] = [
-  { from: 0, lock: true, a: endCU(-0.12, 5.6) },
-  { from: HOOK_END, lock: true, a: endCU(-0.12, 5.6), b: endCU(-0.12, 5.3) },
-  { from: ARRIVE, lock: true, a: TWO, b: push(TWO, 0.92) },
-  { from: TO_END3, lock: true, a: endCU(-0.12, 5.4), b: endCU(-0.12, 5.2) },
-  { from: TO_APRI4, lock: true, a: apriCU(0.12, 5.4), b: apriCU(0.12, 5.2) },
-  { from: APK, lock: true, a: apriCU(0.12, 5.2) },
-  { from: TO_APRI5, lock: true, a: apriCU(0.12, 5.5, 0.27), b: apriCU(0.12, 5.1, 0.27) },
-  { from: DRAIN, lock: true, a: endCU(-0.12, 5.5, 0.28), b: endCU(-0.12, 5.0, 0.28) },
-  { from: AWAY, lock: true, a: AWAY_CAM, b: push(AWAY_CAM, 0.94) },
-  { from: STEPS, lock: true, a: LOW, b: push(LOW, 0.96) },
-  { from: BLOCK, lock: true, a: endCU(-0.12, 5.4) },
-  { from: TO_END8, lock: true, a: endCU(-0.12, 5.5), b: endCU(-0.12, 5.1), glow: 0.4 },
-  { from: TO_APRI9, lock: true, a: apriCU(0.12, 5.4, 0.15), b: apriCU(0.12, 5.0, 0.15), glow: 0.5 },
-  { from: TO_END10, lock: true, a: endCU(-0.12, 5.3), b: endCU(-0.12, 5.1) },
-  { from: REACT, lock: true, a: apriCU(0.12, 5.2), b: apriCU(0.12, 5.4) },
-  { from: ASK, lock: true, a: endCU(0, 5.5), b: endCU(0, 5.0) },
+const P = (pos: V3, turn: number, expr: Expr, pose: Pose = {}, extra: Partial<Act> = {}): Act => ({ pos, turn, expr, pose, ...extra });
+const NONE = (): Stage => ({});
+const koperLie = { pos: KOPER_LAND, rot: [0, 0.5, 1.5] as V3 };
+const koperUp = { pos: KOPER_G, rot: [0, 0.3, 0] as V3 };
+const aditGate = (expr: Expr) => (f: number, d: number): Stage => {
+  const pos = lerp3([3.3, 0, 2.3], GATE, ease(seg(d, 0, 12)));
+  const hop = d > 10 ? Math.abs(Math.sin(d * 0.45)) * 0.12 : 0;
+  return { adit: P([pos[0], hop, pos[2]], Math.PI / 2, expr, d < 12 ? {} : { armL: { swing: 1.2, raise: 0.25, bend: 1.9 }, armR: { swing: 0.5, raise: 1.7, bend: 0.3 }, leanFwd: 0.12 }, d < 12 ? { walk: d / 5 } : {}) };
+};
+/** the kos lined up against one person. `front`: who stands accused */
+const group = (front: "apri" | "endang", dina: boolean) => (f: number): Stage => {
+  const t = f / 30;
+  const acc: Stage = front === "apri"
+    ? { apri: P(AG, 0, "sedih", { headNod: 0.22 }), endang: P(EG, -0.45, "kesal", { armR: POINT, headTurn: -0.2 }) }
+    : { endang: P(AG, 0, "panik", { headNod: 0.2, armL: HUG }), apri: P(EG, -0.4, "netral", { headTurn: -0.25 }) };
+  return {
+    ...acc,
+    isti: P(IG, 0.4, front === "apri" ? "kaget" : "terpesona", { headTurn: 0.25 }),
+    adit: P(KG, 0.5, front === "apri" ? "licik" : "kaget", { headTurn: 0.4, armR: POINT, bob: Math.abs(Math.sin(t * 6)) * 0.04 }),
+    ...(dina ? { dina: P(DG, -0.15, front === "apri" ? "sedih" : "kaget", { headTurn: -0.2 }) } : {}),
+  };
+};
+
+const SHOTS: Shot[] = [
+  // ===== Babak 1: the accusation =====
+  { from: 0, look: "malam", a: cu(E2, -0.1, 5.4), b: cu(E2, -0.1, 5.1),
+    cast: () => ({ endang: P(E2, 0, "kesal", { armR: POINT, leanFwd: 0.06 }) }), props: () => ({ board: 0 }) },
+  { from: K.MALING, look: "malam", a: BOARD_CAM, b: push(BOARD_CAM, 0.95),
+    cast: (f) => ({ endang: P(EB, 0.85, "kesal", { armR: { swing: 2.25 + bump(f, K.MALING + 1, 8) * 0.25, raise: 0.05, bend: 0.25 }, headNod: -0.25, headTurn: 0.3 }) }),
+    props: (f) => ({ board: f < K.MALING + 4 ? 0 : 1, boardPop: K.MALING + 4 }) },
+  { from: K.KOPER1, look: "malam", a: TWO, b: push(TWO),
+    cast: () => ({ apri: P(A2, 0.3, "kaget", { leanFwd: -0.1, headTurn: 0.25 }), endang: P(E2, -1.0, "kesal", { armR: POINT, headTurn: -0.3, leanFwd: 0.08 }) }) },
+  { from: K.APRI2, look: "malam", a: cu(A2, 0.12, 5.4, 0.25), b: cu(A2, 0.12, 5.1, 0.25),
+    cast: (f) => ({ apri: P(A2, 0.1, f < W("j02", "Dan") - 6 ? "kaget" : "sedih", { squash: 0.04 * ease(seg(f, K.APRI2 + 20, K.APRI2 + 50)) }) }) },
+  { from: K.SEPAKAT, look: "malam", a: GROUP, b: push(GROUP, 0.95), cast: group("apri", false) },
+  { from: K.KEMARIN, look: "siang", a: around([-1.05, 0, -3.1], -0.1, 8.4, 1.6, 0.85, 32), b: around([-1.05, 0, -3.1], -0.1, 7.9, 1.6, 0.85, 32),
+    cast: () => ({ apri: P(FLOOR, 1.35, "malas", { armL: PHONE, headNod: 0.2 }, { sit: 1.45 }) }), props: () => ({ board: 0, phone: "apri" }) },
+  { from: W("j03", "Disuruh") - 3, look: "siang", a: around([FLOOR[0] + 0.1, 0, FLOOR[2]], 0.8, 4.4, 1.45, 1.2, 30), b: around([FLOOR[0] + 0.1, 0, FLOOR[2]], 0.8, 4.1, 1.45, 1.2, 30),
+    cast: (f) => ({ apri: P(FLOOR, 1.35, "senyum", { armL: { swing: 0.75, raise: 0, bend: 1.45 + Math.sin(f * 0.5) * 0.06 }, headNod: 0.22 }, { sit: 1.45 }) }), props: () => ({ board: 0, phone: "apri" }) },
+  { from: K.NUNGGAK, look: "malam", a: BOARD_CU, b: push(BOARD_CU, 0.9), cast: NONE },
+  { from: K.DOMPET, look: "malam", a: BOARD_CU, cast: NONE },
+  { from: K.PIN, look: "malam", a: TWO, b: push(TWO),
+    cast: (f) => ({ apri: P(A2, 0.3, "panik", { armL: UP, armR: { swing: 0.8, raise: 0.9, bend: 1.2 }, leanFwd: -0.08, headTurn: 0.25 }), endang: P(E2, -0.5, "kesal", { armL: HUG, armR: wag(f / 30), headTurn: -0.25 }) }) },
+  { from: K.LIVE1, look: "malam", wob: true, a: cu(A2, 0.3, 5.9, 0.3), b: cu(A2, 0.3, 5.6, 0.3),
+    cast: () => ({ apri: P(A2, 0.3, "panik", { armL: UP, armR: { swing: 0.8, raise: 0.9, bend: 1.2 } }) }) },
+  { from: K.ADIT1, look: "malam", a: GATE_CAM, cast: aditGate("licik"), props: () => ({ gate: true }) },
+  // ===== Babak 2: what it costs =====
+  { from: K.LEMPAR, look: "malam", a: TWO_WIDE, b: push(TWO_WIDE, 0.95),
+    cast: (f, d) => ({ apri: P(A2, 0.3, "kaget", { leanFwd: -0.12 * bump(d, 14, 14), headTurn: 0.1, headNod: 0.25 * ease(seg(d, 22, 30)) }), endang: P(E2, -0.4, "kesal", { armR: mixArm({ swing: 2.4, raise: 0.4, bend: 0.3 }, { swing: 0.9, raise: 0.3, bend: 0.3 }, ease(seg(d, 2, 10))), armL: HUG, leanFwd: 0.14 * bump(d, 2, 14) }) }),
+    props: (f, d) => {
+      const u = seg(d, 4, 24);
+      const hop = bump(d, 24, 10) * 0.18;
+      return { koper: { pos: [lerp(1.7, KOPER_LAND[0], u), lerp(1.3, 0, u) + Math.sin(u * Math.PI) * 1.5 + hop, lerp(-2.3, KOPER_LAND[2], u)], rot: [u * 5, 0.5, lerp(0, 1.5, ease(u))] } };
+    } },
+  { from: K.KELUAR, look: "malam", a: cu(E2, -0.12, 5.3), b: cu(E2, -0.12, 5.1),
+    cast: () => ({ endang: P(E2, 0.55, "kesal", { armR: { swing: 1.3, raise: 0.5, bend: 0.1 }, armL: HUG, headTurn: -0.5 }) }) },
+  { from: K.SEPI, look: "malam", a: around([-0.4, 0, -0.2], -0.12, 8.4, 2.0, 0.95, 32), b: around([-0.4, 0, -0.2], -0.12, 8.0, 2.0, 0.95, 32),
+    cast: () => ({ apri: P(A2, 0.2, "sedih", { headNod: 0.32, squash: 0.03 }) }), props: () => ({ koper: koperLie }) },
+  { from: K.TURUN, look: "malam", a: STAIR_CAM, b: push(STAIR_CAM, 0.94),
+    cast: (f, d, k) => ({ dina: P(stair(lerp(6.6, 1.0, k)), 0.15, "netral", {}, { walk: d / 13 }) }), props: () => ({ tangga: true }) },
+  { from: K.DINA10, look: "malam", a: cu(A2, 0.12, 5.3, 0.1), b: cu(A2, 0.12, 5.1, 0.1),
+    cast: () => ({ dina: P(A2, 0.3, "netral", { headTurn: 0.25 }) }) },
+  { from: K.JAMIN, look: "malam", a: TWO, b: push(TWO),
+    cast: (f, d) => ({ dina: P(A2, 0.4, "netral", { armR: mixArm(PIG_R, GIVE, pulse(d, 0, 34, 8)), headTurn: 0.25 }), endang: P(E2, -0.4, "malas", { armR: mixArm(REST, { swing: 1.0, raise: 0.1, bend: 0.6 }, pulse(d, 16, 60, 8)), headTurn: -0.25, headNod: 0.15 }) }),
+    props: (f, d) => ({ uang: lerp3([-0.4, 1.2, -0.6], [0.42, 1.18, -0.62], ease(seg(d, 20, 34))) }) },
+  { from: K.CELENG, look: "malam", a: PIG_CAM, b: push(PIG_CAM, 0.9), cast: () => ({ dina: P(A2, 0.3, "netral") }) },
+  { from: K.HABIS, look: "malam", a: cu(A2, 0.12, 5.4, 0.25), b: cu(A2, 0.12, 5.0, 0.25),
+    cast: (f) => ({ apri: P(A2, 0.1, "sedih", { armR: mixArm(CUP, SIP, pulse(f, K.HABIS + 6, K.HABIS + 44, 8)), headNod: 0.1 }) }) },
+  // three days as the kos thief
+  { from: K.HARI, look: "siang", a: day(-0.25),
+    cast: (f, d) => ({ apri: P([-1.4 + d * 0.035, 0, -1.2], 1.3, "sedih", {}, { walk: d / 14 }), isti: P([0.95, 0, -1.7], 2.5, "kesal", { armR: HUG, headTurn: -0.5 }) }), props: () => ({ koper: { pos: [-4.4, 0, -3.2], rot: [0, 0.4, 0] } }) },
+  { from: K.HARI + 13, look: "siang", a: day(0.22),
+    cast: (f, d) => ({ apri: P([-0.5 + d * 0.035, 0, -1.2], 1.3, "sedih", {}, { walk: d / 14 }), adit: P([1.0 + d * 0.06, 0, -0.5], 1.5, "kaget", { headTurn: -0.7 }, { walk: d / 5 }) }) },
+  { from: K.HARI + 26, look: "siang", a: day(-0.08),
+    cast: (f, d) => ({ apri: P([0.2 + d * 0.035, 0, -1.2], 1.3, "sedih", {}, { walk: d / 14 }), endang: P([-1.1, 0, -1.9], -2.5, "kesal", { armL: HUG, headTurn: 0.6 }) }) },
+  { from: K.SEMBUNYI, look: "siang", a: cu(E2, -0.15, 5.4), b: cu(E2, -0.15, 5.2),
+    cast: (f) => ({ endang: P(E2, 0.55, "kesal", { armL: HUG, armR: { swing: 0.75, raise: -0.05, bend: 1.5 }, headTurn: -0.65 + 0.1 * Math.sin(f * 0.2) }) }) },
+  { from: K.PINTU, look: "siang", a: DOOR_CAM, b: push(DOOR_CAM, 0.96),
+    cast: (f, d, k) => ({ apri: P([lerp(-1.5, 1.5, k), 0, -2.35], 1.45, "sedih", { headNod: 0.2 }, { walk: d / 14 }) }),
+    props: (f) => ({ doors: [1 - ease(seg(f, W("j12", "pintu") - 4, W("j12", "pintu") + 1)), 1 - ease(seg(f, W("j12", "dobel") - 4, W("j12", "dobel") + 1))] }) },
+  // ===== Babak 3: the mystery =====
+  { from: K.SALDO, look: "pagi", a: cu(E2, -0.1, 5.5, 0.3), b: cu(E2, -0.1, 5.0, 0.3),
+    cast: (f, d) => ({ endang: P(E2, -0.1, d < 12 ? "malas" : "panik", { armL: { swing: 0.95, raise: 0.05, bend: 1.5 }, headNod: 0.2 * (1 - ease(seg(d, 12, 20))), bob: bump(d, 12, 10) * 0.08 + (d > 20 ? Math.sin(d * 1.3) * 0.012 : 0) }) }) },
+  { from: K.SENTUH, look: "pagi", a: GROUP, b: push(GROUP, 0.96),
+    cast: (f) => ({ apri: P([-1.4, 0, 1.2], 0.3, "netral", { armR: mixArm(CUP, SIP, pulse(f, K.SENTUH + 10, K.SENTUH + 60, 8)) }), endang: P([1.5, 0, -2.2], -0.4, "panik", { headNod: 0.2 }) }) },
+  { from: K.KOMPLOT, look: "pagi", a: cu(E2, -0.12, 5.3), b: cu(E2, -0.12, 5.1),
+    cast: (f) => ({ endang: P(E2, -0.6, "kesal", { armR: { ...POINT, raise: 0.05 + Math.sin(f * 0.6) * 0.04 }, armL: HUG, leanFwd: 0.08 }) }) },
+  { from: K.TENGAH, look: "gelap", a: TERRACE, b: push(TERRACE, 0.94),
+    cast: (f) => ({ endang: P(CHAIR, 0.15, "malas", { headNod: 0.34 + Math.sin(f * 0.07) * 0.03, headTilt: 0.22, armR: { swing: 0.3, raise: 0.05, bend: 0.9 }, armL: { swing: 0.3, raise: 0.05, bend: 0.9 } }, { sit: 1.45, blink: 1 }) }), props: () => ({ phone: "meja" }) },
+  { from: K.MELEK, look: "gelap", a: cu(STAIR, 0.4, 5.6, 0.15), b: cu(STAIR, 0.4, 5.2, 0.15),
+    cast: (f) => ({ apri: P(STAIR, 0.1, "sedih", { headNod: -0.12, headTilt: 0.08 + Math.sin(f * 0.05) * 0.03 }, { sit: 1.1 }) }), props: () => ({ phone: "meja", tangga: true }) },
+  { from: K.NYALA, look: "gelap", a: TERRACE_FAR, b: push(TERRACE_FAR, 0.95),
+    cast: () => ({ endang: P(CHAIR, 0.15, "malas", { headNod: 0.36, headTilt: 0.22, armR: { swing: 0.3, raise: 0.05, bend: 0.9 }, armL: { swing: 0.3, raise: 0.05, bend: 0.9 } }, { sit: 1.45, blink: 1 }) }), props: () => ({ phone: "meja" }) },
+  { from: K.LAYAR, look: "gelap", a: TABLE_CU, b: push(TABLE_CU, 0.9),
+    cast: () => ({ endang: P(CHAIR, 0.15, "malas", { headNod: 0.36, headTilt: 0.22 }, { sit: 1.45, blink: 1 }) }), props: (f, d) => ({ phone: "meja", glow: ease(seg(d, 2, 6)) }) },
+  { from: K.OTP, look: "gelap", a: TABLE_CU, cast: NONE, props: () => ({ phone: "meja", glow: 1 }) },
+  { from: K.SIAPA, look: "gelap", a: cu(STAIR, 0.55, 5.0, 0.1), b: cu(STAIR, 0.55, 4.7, 0.1),
+    cast: () => ({ apri: P(STAIR, 0.1, "kaget", { headTurn: 0.5, leanFwd: 0.1 }, { sit: 1.1 }) }), props: () => ({ phone: "meja", glow: 1, tangga: true }) },
+  { from: K.INGET, look: "gelap", a: cu(STAIR, 0.25, 4.4, 0.05), b: cu(STAIR, 0.25, 4.0, 0.05),
+    cast: (f) => ({ apri: P(STAIR, 0.1, f < W("j17", "inget") - 2 ? "netral" : "kaget", { headTurn: 0.5 * (1 - ease(seg(f, K.INGET, K.INGET + 12))), bob: bump(f, W("j17", "inget") - 2, 8) * 0.05 }, { sit: 1.1 }) }), props: () => ({ phone: "meja", tangga: true }) },
+  { from: K.PAMER, look: "siang", bw: true, a: TWO, b: push(TWO),
+    cast: (f) => ({ endang: P(E2, -0.5, "ketawa", { armL: { swing: 1.15, raise: 0.4, bend: 0.45 + Math.sin(f * 0.4) * 0.06 }, headTurn: -0.25 }), dina: P(A2, 0.45, "senyum", { leanFwd: 0.1, headTurn: 0.25, headNod: 0.1 }) }), props: () => ({ board: 0, pig: false }) },
+  { from: K.KATANYA, look: "siang", bw: true, a: TWO, cast: NONE },
+  // ===== Babak 4: the proof =====
+  { from: K.MALAM4, look: "malam", a: GROUP, b: push(GROUP, 0.95), cast: group("apri", true), props: () => ({ koper: koperUp, pig: false }) },
+  { from: K.ACARA, look: "malam", a: KOPER_CAM, b: push(KOPER_CAM, 0.93),
+    cast: () => ({ apri: P(AG, 0.35, "sedih", { headNod: 0.3, headTurn: 0.3 }) }), props: () => ({ koper: koperUp }) },
+  { from: K.BU19, look: "malam", a: cu(A2, 0.12, 5.4), b: cu(A2, 0.12, 5.1),
+    cast: (f) => ({ apri: P(A2, 0.25, "netral", { armL: mixArm({ raise: 0.05, bend: 0.2 }, PALM, pulse(f, W("j19", "sebelum") - 2, K.PEGANG, 8)), headTurn: 0.2 }) }) },
+  { from: W("j19", "buka") - 4, look: "malam", a: TWO, b: push(TWO),
+    cast: () => ({ apri: P([A2[0] - 0.15, 0, A2[2]], 0.3, "netral", { armL: UP, armR: { swing: 0.8, raise: 0.9, bend: 1.2 }, headTurn: 0.25 }), endang: P(E2, -0.45, "kesal", { armL: HUG, headTurn: -0.25 }) }) },
+  { from: K.PEGANG, look: "malam", a: cu(E2, -0.12, 5.3, 0.1), b: cu(E2, -0.12, 5.1, 0.1),
+    cast: (f) => ({ endang: P(E2, -0.15, "malas", { headNod: 0.24, armL: { swing: 0.8, raise: 0, bend: 1.5 + Math.sin(f * 0.45) * 0.04 }, armR: { swing: 0.8, raise: -0.1, bend: 1.5 } }) }) },
+  { from: K.SETELAN, look: "malam", a: cu(E2, -0.12, 5.1, 0.1), cast: NONE },
+  { from: K.ADA, look: "malam", a: LOOK_IN, b: push(LOOK_IN, 0.93),
+    cast: (f, d) => ({ endang: P([0, 0, -1.0], 0, "kaget", { headNod: 0.28, armL: { swing: 0.85, raise: 0, bend: 1.45 } }), isti: P([-1.2, 0, -2.0], 0.5, "kaget", { lean: -0.12, headTurn: 0.3, headNod: 0.15 }), dina: P([1.2, 0, -2.0], -0.5, "kaget", { lean: 0.12, headTurn: -0.3, headNod: 0.15 }), adit: P([-0.7, Math.abs(Math.sin(d * 0.4)) * 0.22, 0.5], 0.6, "kaget", { headNod: -0.2 }) }), props: () => ({ pig: false }) },
+  { from: K.LINGKAR, look: "malam", a: LOOK_IN, cast: NONE },
+  { from: K.MAH, look: "malam", a: cu(E2, -0.12, 5.3), b: cu(E2, -0.12, 5.1),
+    cast: (f) => ({ endang: P(E2, -0.3, "kesal", { armL: HUG, armR: wag(f / 30), headTurn: -0.2 }) }) },
+  { from: K.TENANG, look: "malam", a: cu(A2, 0.12, 5.3), b: cu(A2, 0.12, 5.0),
+    cast: (f) => ({ apri: P(A2, 0.25, f < W("j23", "Bu") - 4 ? "netral" : "senyum", { headTurn: 0.2, headTilt: 0.06 }) }) },
+  { from: K.KOTAK, look: "malam", a: cu(A2, 0.12, 5.0), cast: NONE },
+  { from: K.JEMPOL, look: "malam", a: cu(E2, -0.1, 5.4, 0.25), b: cu(E2, -0.1, 5.0, 0.25),
+    cast: (f) => ({ endang: P(E2, -0.1, f < W("j24", "sendiri") - 4 ? "kaget" : "sedih", { headNod: 0.26, armL: { swing: 0.85, raise: 0, bend: 1.5 }, squash: 0.04 * ease(seg(f, W("j24", "sendiri"), W("j24", "sendiri") + 16)) }) }) },
+  { from: K.NOLEH, look: "malam", a: GROUP, b: push(GROUP, 0.96), cast: group("endang", true), props: () => ({ pig: false }) },
+  { from: S("j25") - 3, look: "malam", a: cu(IG, 0.15, 5.3, 0.1), b: cu(IG, 0.15, 5.1, 0.1),
+    cast: (f) => ({ isti: P(IG, 0.15, f < W("j25", "judulnya") - 12 ? "kaget" : "senyum", { armR: mixArm(FILM, { swing: 0.7, raise: 0.05, bend: 1.5 }, ease(seg(f, S("j25"), S("j25") + 14))), headNod: 0.12 }) }) },
+  { from: K.GANTI, look: "malam", wob: true, a: cu(AG, -0.2, 5.9, 0.3), b: cu(AG, -0.2, 5.6, 0.3),
+    cast: (f) => ({ endang: P(AG, 0, "sedih", { armL: HUG, armR: { swing: 0.9, raise: 0.1, bend: 1.9 }, headNod: 0.22, headTurn: 0.25 * Math.sin(f * 0.12) }) }) },
+  { from: K.RALAT, look: "malam", a: GATE_CAM, cast: aditGate("kaget"), props: () => ({ gate: true }) },
+  // ===== Babak 5: the answer =====
+  { from: K.PESAWAT, look: "malam", a: TWO, cast: NONE },
+  { from: K.TELEPON, look: "malam", a: TWO, b: push(TWO),
+    cast: (f) => ({ endang: P(E2, -0.2, "panik", { armL: EAR, headTilt: 0.12, headNod: 0.05 + Math.sin(f * 0.5) * 0.04 }), dina: P(A2, 0.45, "netral", { headTurn: 0.25, armR: { swing: 0.6, raise: 0.1, bend: 0.9 } }) }), props: () => ({ phone: "dina", pig: false }) },
+  { from: K.HILANG, look: "malam", a: cu(E2, -0.12, 5.4, 0.25), b: cu(E2, -0.12, 5.1, 0.25),
+    cast: () => ({ endang: P(E2, -0.1, "sedih", { headNod: 0.22, armL: { swing: 0.5, raise: 0.05, bend: 1.0 }, squash: 0.03 }) }), props: () => ({ phone: "dina" }) },
+  { from: K.SELAMAT, look: "malam", a: TWO, b: push(TWO),
+    cast: (f) => ({ endang: P(E2, -0.25, "netral", { squash: 0.05 * bump(f, K.SELAMAT + 4, 24), headNod: 0.1 }), dina: P(A2, 0.45, "senyum", { armR: { swing: 0.9, raise: 0.3, bend: 0.5 + Math.sin(f * 0.5) * 0.12 }, headTurn: 0.25 }) }), props: () => ({ pig: false }) },
+  { from: K.TUNJUK, look: "malam", a: TWO, b: push(TWO),
+    cast: (f) => ({ apri: P(A2, 0.75, "malas", { armR: mixArm(CUP, { swing: 1.4, raise: 0.05, bend: 0.2 }, ease(seg(f, K.TUNJUK + 2, K.TUNJUK + 10))), headTurn: 0.2, leanFwd: 0.06 }), endang: P(E2, -0.6, "kaget", { leanFwd: -0.08, headTurn: -0.25 }) }) },
+  { from: K.MAAF, look: "malam", a: cu(A2, 0.12, 5.3), b: cu(A2, 0.12, 5.0),
+    cast: (f) => ({ apri: P(A2, 0.25, f < K.KATA ? "netral" : "licik", { headTurn: 0.2, armL: mixArm({ raise: 0.05, bend: 0.2 }, { swing: 1.1, raise: 0.25, bend: 1.5 }, pulse(f, K.KATA, E("j28") + 4, 6)) }) }) },
+  { from: K.TUNDUK, look: "malam", a: cu(E2, -0.12, 5.4), b: cu(E2, -0.12, 5.1),
+    cast: (f) => ({ endang: P(E2, -0.2, "sedih", { headNod: 0.36 * ease(seg(f, K.TUNDUK, K.TUNDUK + 14)), armR: { swing: 0.1, raise: 0.05, bend: 0.2 }, squash: 0.03 }) }) },
+  { from: K.BALIK, look: "malam", a: TWO, b: push(TWO),
+    cast: (f, d) => ({ endang: P(E2, -0.4, "netral", { armR: mixArm(REST, { swing: 1.0, raise: 0.1, bend: 0.6 }, pulse(d, 2, 40, 8)), headTurn: -0.25, headNod: 0.12 }), dina: P(A2, 0.4, "terpesona", { headTurn: 0.25 }) }),
+    props: (f, d) => ({ uang: lerp3([0.42, 1.18, -0.62], [-0.38, 1.22, -0.62], ease(seg(d, 16, 34))) }) },
+  { from: K.SENYUM, look: "malam", a: PIG_CAM, b: push(PIG_CAM, 0.9), cast: () => ({ dina: P(A2, 0.3, "senyum") }),
+    props: (f, d) => ({ uang: [A2[0] + 0.3, lerp(1.5, 1.2, ease(seg(d, 0, 14))), A2[2] + 0.42] }) },
+  { from: K.NAIK, look: "malam", a: cu(A2, 0.12, 5.4, 0.2), b: cu(A2, 0.12, 5.1, 0.2),
+    cast: (f) => ({ apri: P(A2, 0.1, f < K.NAIK + 14 ? "terpesona" : "senyum", { bob: bump(f, K.NAIK + 2, 10) * 0.05 }) }) },
+  { from: K.PAPAN, look: "malam", a: BOARD_CAM, b: push(BOARD_CAM, 0.95),
+    cast: (f) => {
+      const back = ease(seg(f, S("j31") - 2, S("j31") + 8));
+      return { endang: P(EB, lerp(0.85, 0.05, back), f < S("j31") - 2 ? "malas" : "kesal", { armR: mixArm({ swing: 2.25 + Math.sin(f * 0.9) * 0.12, raise: 0.05, bend: 0.25 }, wag(f / 30), back), headNod: -0.25 * (1 - back), headTurn: 0.3 * (1 - back) }) };
+    },
+    props: (f) => ({ board: f < S("j31") - 6 ? 2 : 3, boardPop: S("j31") - 6 }) },
+  { from: K.KAMAR, look: "kamar", a: ROOM_CAM, b: push(ROOM_CAM, 0.95),
+    cast: () => ({ apri: P([ROOM[0], 0.62, 1.05], 0, "senyum", { armL: { raise: 0.5, bend: 0.3 }, armR: { raise: 0.4, bend: 1.2 } }, { lie: 0, noProp: true }) }) },
+  { from: K.DEKAT, look: "kamar", a: ROOM_NEAR, b: push(ROOM_NEAR, 0.93),
+    cast: (f) => ({ apri: P([ROOM[0], 0.62, 1.05], 0, "senyum", { armL: { raise: 0.5, bend: 0.3 }, armR: { raise: 0.4, bend: 1.2 } }, { lie: 0, noProp: true, blink: f >= W("j32", "Tapi") ? 1 : undefined }) }) },
 ];
-/* ---- auto-dodge: keep every shot clear of walls and of other actors' heads, and in front of its subject ---- */
-const WHO_ALL: Who[] = ["apri", "endang"];
-const camOk = (c: Cam, f: number, strict: boolean, who?: Who) => {
-  const [cx, cy, cz] = c.pos;
-  if (cx > 6.25 || cx < -6.9 || cz < -3.6) return false;                                // side walls, building
-  const L = [c.look[0] - cx, c.look[1] - cy, c.look[2] - cz];
-  const len2 = L[0] * L[0] + L[1] * L[1] + L[2] * L[2];
-  const subject: State | null = who ? DIRECT[who](f) : null;
-  for (const w of WHO_ALL) {
-    const st = DIRECT[w](f);
-    if (!st.vis || w === who) continue;
-    for (const hy of [1.0, 1.75]) {
-      const P = [st.pos[0] - cx, st.pos[1] + hy - cy, st.pos[2] - cz];
-      const t = (P[0] * L[0] + P[1] * L[1] + P[2] * L[2]) / len2;
-      if (t < -0.02 || t > 0.9) continue;
-      const d = Math.hypot(P[0] - L[0] * t, P[1] - L[1] * t, P[2] - L[2] * t);
-      const D = Math.sqrt(len2) * t;   // farther occluders cover more of the (wider) frame
-      if (d < 0.62 + 0.11 * D) return false;
-    }
-  }
-  if (strict && subject) {
-    const facing = (subject.pose.turn ?? 0) + (subject.pose.headTurn ?? 0) * 0.5;
-    let d = Math.atan2(cx - subject.pos[0], cz - subject.pos[2]) - facing;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    if (Math.abs(d) > 0.8) return false;
-  }
-  return true;
-};
-const yaw = (c: Cam, dA: number): Cam => {
-  const rx = c.pos[0] - c.look[0], rz = c.pos[2] - c.look[2];
-  const r = Math.hypot(rx, rz), a = Math.atan2(rx, rz) + dA;
-  return { ...c, pos: [c.look[0] + Math.sin(a) * r, c.pos[1], c.look[2] + Math.cos(a) * r] };
-};
-const DELTAS = [0];
-for (let k = 1; k <= 10; k++) DELTAS.push(k * 0.1, -k * 0.1);
-const SHOTS: Shot[] = RAW_SHOTS.map((sh, i) => {
-  const end = i + 1 < RAW_SHOTS.length ? RAW_SHOTS[i + 1].from : END_CARD;
-  if (end - sh.from < 6 || sh.lock) return sh;
-  const fs = [sh.from + 3, Math.round((sh.from + end) / 2), end - 3];
-  for (const strict of [true, false]) {
-    for (const dA of DELTAS) {
-      const a = yaw(sh.a, dA), b = sh.b ? yaw(sh.b, dA) : undefined;
-      const ok = fs.every((f, j) => camOk(b ? (j === 0 ? a : j === 2 ? b : { ...a, pos: lerp3(a.pos, b.pos, 0.5) as V3 }) : a, f, strict, sh.who));
-      if (ok) return { ...sh, a, b };
-    }
-  }
-  return sh;
-});
 const shotAt = (f: number) => {
   let i = 0;
   while (i + 1 < SHOTS.length && f >= SHOTS[i + 1].from) i++;
   const s = SHOTS[i];
-  const end = i + 1 < SHOTS.length ? SHOTS[i + 1].from : END_CARD;
-  return { s, k: seg(f, s.from, end) };
+  const end = i + 1 < SHOTS.length ? SHOTS[i + 1].from : K.END;
+  return { s, d: f - s.from, k: seg(f, s.from, end) };
 };
-const KICKS: [number, number][] = [[ARRIVE + 3, 0.4], [SWAT, 0.35], [AWAY + 2, 0.3]];
+const boardAt = (f: number) => (f < K.HARI ? 1 : f < S("j31") - 6 ? 2 : 3);
+const teaAt = (f: number) => {
+  if (f < K.HABIS) return lerp(0.6, 0.3, ease(seg(f, K.APRI2 + 10, K.APRI2 + 50)));
+  if (f < K.NAIK) return 0.3 * (1 - ease(seg(f, K.HABIS + 10, K.HABIS + 40)));
+  if (f < K.KAMAR) return 0.9 * ease(seg(f, K.NAIK + 4, K.NAIK + 34));
+  return 1;
+};
+const KICKS: [number, number][] = [[K.MALING + 4, 0.5], [K.LEMPAR + 24, 0.5], [K.SALDO + 12, 0.35], [K.LINGKAR, 0.3], [W("j12", "pintu") - 1, 0.25], [W("j12", "dobel") - 1, 0.25]];
 const shake = (f: number) => {
   let x = 0, y = 0;
   for (const [at, s] of KICKS) {
@@ -276,107 +279,277 @@ const shake = (f: number) => {
   }
   return [x, y];
 };
-const camAt = (f: number) => {
-  const { s, k } = shotAt(f);
-  const b = s.b ?? s.a;
-  const e = ease(k);
-  return { s, pos: lerp3(s.a.pos, b.pos, e), look: lerp3(s.a.look, b.look, e), fov: lerp(s.a.fov, b.fov, e) };
-};
 
-// every episode can be someone's first: the name cards come back each time
-const NAME_CARDS: { at: number; name: string; sub: string; color: string; dur?: number }[] = [
-  { at: 18, name: "BU ENDANG", sub: "ibu kos", color: "#7a4fa3", dur: HOOK_END - 18 },
-  { at: ARRIVE + 8, name: "APRI", sub: "nunggak kos 3 bulan", color: "#f08a3c" },
-];
+// ---------- looks ----------
+type Look = { bg: string; fog: [number, number]; key: [string, number, V3]; hemi: [string, string, number]; rim: [string, number]; lamp: number; teras: number; bloom: [number, number]; vig: string | null };
+const LOOKS: Record<LookName, Look> = {
+  malam: { bg: "#10152f", fog: [26, 62], key: ["#ffd9a8", 1.6, [4, 5.5, 9]], hemi: ["#8496f0", "#232040", 0.62], rim: ["#7f95ff", 1.3], lamp: 16, teras: 7, bloom: [0.5, 0.82], vig: "16,21,47,0.5" },
+  siang: { bg: "#bfe3ff", fog: [22, 45], key: ["#fff0d6", 2.4, [5, 11, 8]], hemi: ["#fff6ea", "#c9b0d6", 1.2], rim: ["#bcd4ff", 1.0], lamp: 0, teras: 0, bloom: [0.25, 0.95], vig: null },
+  pagi: { bg: "#ffe3c4", fog: [22, 45], key: ["#ffd9a0", 2.2, [-6, 6, 8]], hemi: ["#fff0dc", "#d9b8c0", 1.05], rim: ["#ffd0b0", 0.9], lamp: 0, teras: 0, bloom: [0.3, 0.92], vig: null },
+  gelap: { bg: "#080b1e", fog: [20, 55], key: ["#a9b8ff", 0.75, [-3, 8, 7]], hemi: ["#5d70d8", "#14142c", 0.52], rim: ["#7f95ff", 0.9], lamp: 0, teras: 2.2, bloom: [0.6, 0.8], vig: "6,8,24,0.72" },
+  kamar: { bg: "#1b1626", fog: [30, 70], key: ["#ffd3a0", 1.5, [2, 8, 5]], hemi: ["#b9a0d8", "#2a2030", 0.6], rim: ["#7f95ff", 0.5], lamp: 0, teras: 0, bloom: [0.4, 0.85], vig: "16,12,30,0.55" },
+};
+const lightsOut = (f: number) => ease(seg(f, K.PADAM, K.PADAM + 10));
+
+// ---------- props ----------
+const boardTex = (state: number) => clothTex(`kos-ep8-papan-${state}`, (g, s) => {
+  g.fillStyle = "#2f4a3c"; g.fillRect(0, 0, s, s);
+  g.strokeStyle = "#8a5a3a"; g.lineWidth = s * 0.03; g.strokeRect(0, 0, s, s);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const text = (t: string, y: number, size: number, color: string, rot = 0) => { g.save(); g.translate(s / 2, s * y); g.rotate(rot); g.fillStyle = color; g.font = `bold ${Math.round(s * size)}px sans-serif`; g.fillText(t, 0, 0); g.restore(); };
+  if (state === 3) {
+    text("APRI", 0.26, 0.2, "#fffdf6");
+    text("BUKAN", 0.5, 0.15, "#9be8b0");
+    text("MALING", 0.67, 0.15, "#9be8b0");
+    text("masih nunggak 3 bulan", 0.87, 0.072, "#ffd85c");
+    return;
+  }
+  text("DAFTAR NUNGGAK", state === 0 ? 0.16 : 0.13, 0.085, "#fffdf6");
+  if (state > 0) {
+    g.strokeStyle = "#ff4055"; g.lineWidth = s * 0.022; g.lineCap = "round";
+    g.beginPath(); g.moveTo(s * 0.08, s * 0.15); g.lineTo(s * 0.92, s * 0.11); g.stroke();
+    if (state === 2) { g.lineWidth = s * 0.05; g.strokeStyle = "#ff4055"; g.strokeRect(s * 0.07, s * 0.22, s * 0.86, s * 0.26); }
+    text(state === 2 ? "MALING!!" : "MALING", 0.35, state === 2 ? 0.185 : 0.2, "#ff4055", -0.07);
+  }
+  text("APRI", state === 0 ? 0.5 : 0.63, state === 0 ? 0.26 : 0.2, "#fffdf6");
+  text("3 BULAN", state === 0 ? 0.78 : 0.84, 0.11, "#ffd85c");
+}, 512);
+const flat = (w: number, h: number, map: THREE.Texture, key: string) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon("#ffffff", { map, key }));
+  m.castShadow = false; m.receiveShadow = false;
+  return m;
+};
+function buildKoper() {
+  const g = new THREE.Group();
+  const shell = toon("#7cc3b0"), dark = toon("#3c6f63"), metal = toon("#c9ccd1");
+  g.add(mesh(rbox(0.55, 0.72, 0.3, 0.07), shell, 0, 0.42, 0));
+  for (const x of [-0.14, 0.14]) g.add(mesh(rbox(0.04, 0.7, 0.32, 0.015), dark, x, 0.42, 0));
+  g.add(mesh(rbox(0.2, 0.05, 0.06, 0.02), dark, 0, 0.8, 0));
+  for (const x of [-0.2, 0.2]) g.add(mesh(cyl(0.012, 0.012, 0.36, 8), metal, x * 0.6, 0.95, -0.11));
+  g.add(mesh(rbox(0.3, 0.04, 0.05, 0.02), dark, 0, 1.13, -0.11));
+  for (const x of [-0.22, 0.22]) for (const z of [-0.1, 0.1]) { const w = mesh(cyl(0.035, 0.035, 0.03, 12), toon("#2a2a2e"), x, 0.04, z); w.rotation.z = Math.PI / 2; g.add(w); }
+  return g;
+}
+const mkPiggy = () => {
+  const g = new THREE.Group();
+  const pink = toon("#f29bb5"), dark = toon("#d9799a");
+  const body = mesh(sphere(0.19), pink, 0, 0.21, 0); body.scale.set(1.25, 1, 1.05); g.add(body);
+  const snout = mesh(cyl(0.065, 0.065, 0.07, 16), dark, 0.25, 0.21, 0); snout.rotation.z = Math.PI / 2; g.add(snout);
+  for (const z of [-0.08, 0.08]) { const ear = mesh(sphere(0.05), dark, 0.13, 0.39, z); ear.scale.set(0.7, 1.2, 0.8); g.add(ear); }
+  for (const x of [-0.11, 0.11]) for (const z of [-0.09, 0.09]) g.add(mesh(cyl(0.035, 0.035, 0.07, 10), dark, x, 0.035, z));
+  g.add(mesh(sphere(0.016), toon("#2b2233"), 0.2, 0.28, 0.08));
+  g.add(mesh(rbox(0.1, 0.012, 0.025, 0.005), toon("#3a2333"), -0.02, 0.402, 0));
+  const tag = flat(0.24, 0.11, clothTex("kos-ep8-kedai", (c, s) => {
+    c.fillStyle = "#fffdf6"; c.fillRect(0, 0, s, s); c.strokeStyle = "#e57aa0"; c.lineWidth = s * 0.06; c.strokeRect(s * 0.03, s * 0.03, s * 0.94, s * 0.94);
+    c.save(); c.translate(s / 2, s * 0.54); c.scale(0.11 / 0.24, 1); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#3a2333"; c.font = `bold ${Math.round(s * 0.5)}px sans-serif`; c.fillText("KEDAI", 0, 0); c.restore();
+  }, 256), "kos-ep8-kedai");
+  tag.position.set(-0.02, 0.2, 0.202); g.add(tag);
+  return g;
+};
+/** a phone that rides on a forearm; `upright` turns it back so the screen faces its owner whatever the arm does */
+const mkPhone = (caseColor: string) => {
+  const c = toon(caseColor);
+  const slot = new THREE.Group(); slot.position.set(0, -0.3, 0.05); slot.scale.setScalar(1.35);
+  const ph = mesh(rbox(0.18, 0.34, 0.03, 0.03), [c, c, c, c, c, toon("#a8ecd0")], 0, 0.1, 0.07);
+  ph.rotation.x = -0.15; slot.add(ph);
+  slot.add(mesh(rbox(0.05, 0.05, 0.012, 0.01), toon("#25222b"), -0.045, 0.2, 0.088));
+  return slot;
+};
+const upright = (slot: THREE.Object3D, arm: ArmPose | undefined) => {
+  const a = arm ?? {};
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(a.swing ?? 0), 0, 0.12 + (a.raise ?? 0)));
+  slot.quaternion.copy(q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-(a.bend ?? 0), 0, 0))).invert());
+};
+const buildTerrace = () => {
+  const g = new THREE.Group();
+  const wood = toon("#b98352"), leg = toon("#7a5230");
+  const table = new THREE.Group(); table.position.set(...TABLE);
+  table.add(mesh(rbox(1.0, 0.06, 0.6, 0.02), wood, 0, 0.72, 0));
+  for (const x of [-0.42, 0.42]) for (const z of [-0.22, 0.22]) table.add(mesh(rbox(0.07, 0.7, 0.07, 0.01), leg, x, 0.35, z));
+  // the kos router
+  const white = toon("#f1f1ee");
+  table.add(mesh(rbox(0.36, 0.07, 0.22, 0.02), white, -0.2, 0.79, -0.08));
+  for (const x of [-0.33, -0.07]) { const a = mesh(cyl(0.012, 0.012, 0.3, 8), toon("#2b2233"), x, 0.96, -0.16); a.rotation.z = x < -0.2 ? 0.2 : -0.2; table.add(a); }
+  for (const x of [-0.3, -0.24, -0.18]) { const d = mesh(sphere(0.012), toon("#5ee08a", { key: "ep8led" }), x, 0.8, 0.035); d.castShadow = false; table.add(d); }
+  // her phone, face up; the lit screen is a second plate that is only shown while it glows
+  const phone = new THREE.Group(); phone.position.set(0.22, 0.76, 0.05); phone.rotation.y = -0.3;
+  phone.add(mesh(rbox(0.2, 0.024, 0.38, 0.01), toon("#e5487a"), 0, 0, 0));
+  const dark = mesh(rbox(0.17, 0.004, 0.34, 0.001), toon("#1a1f3a"), 0, 0.014, 0);
+  const lit = mesh(rbox(0.17, 0.004, 0.34, 0.001), new THREE.MeshBasicMaterial({ color: "#d8fff2" }), 0, 0.016, 0);
+  dark.castShadow = false; lit.castShadow = false;
+  phone.add(dark, lit);
+  table.add(phone);
+  const chair = new THREE.Group(); chair.position.set(...CHAIR); chair.rotation.y = 0.15;
+  chair.add(mesh(rbox(0.66, 0.07, 0.6, 0.02), wood, 0, 0.44, 0));
+  chair.add(mesh(rbox(0.66, 0.75, 0.07, 0.02), wood, 0, 0.85, -0.3));
+  for (const x of [-0.28, 0.28]) for (const z of [-0.24, 0.24]) chair.add(mesh(rbox(0.06, 0.42, 0.06, 0.01), leg, x, 0.21, z));
+  g.add(table, chair);
+  return { g, phone, lit };
+};
+const buildUang = () => {
+  const g = new THREE.Group();
+  ["#e0667c", "#d9586f", "#e8748a", "#5b8fd6"].forEach((c, i) => {
+    const b = mesh(rbox(0.3, 0.008, 0.14, 0.003), toon(c), 0, i * 0.01, 0);
+    b.rotation.y = (i - 1.5) * 0.16; b.castShadow = false; g.add(b);
+  });
+  g.rotation.x = 0.9;
+  return g;
+};
+const buildRoom = () => {
+  const g = new THREE.Group(); g.position.set(...ROOM);
+  const floor = mesh(new THREE.BoxGeometry(5.4, 0.1, 6.4), toon("#c79a6b"), 0, -0.05, 0); floor.receiveShadow = true; g.add(floor);
+  g.add(mesh(new THREE.BoxGeometry(5.4, 3, 0.2), toon("#e9dcc8"), 0, 1.5, -3.0));
+  g.add(mesh(rbox(1.7, 0.24, 3.1, 0.08), toon("#f3ede2"), 0, 0.12, -0.15));
+  g.add(mesh(rbox(1.72, 0.06, 1.0, 0.03), toon("#8fc4a5"), 0, 0.25, 1.0));
+  g.add(mesh(rbox(1.0, 0.16, 0.5, 0.07), toon("#bcd4ff"), 0, 0.32, -1.3));
+  g.add(mesh(rbox(1.9, 0.02, 1.2, 0.01), toon("#e57aa0"), 1.75, 0.01, 0.9));
+  // the glass on the floor: full
+  const cup = new THREE.Group(); cup.position.set(-1.0, 0, -0.25);
+  const tea = mesh(cyl(0.11, 0.085, 0.3, 24), toon("#c8742c"), 0, 0.16, 0); tea.castShadow = false; cup.add(tea);
+  cup.add(mesh(cyl(0.125, 0.095, 0.36, 24), toon("#f4efe8", { transparent: true, opacity: 0.35 }), 0, 0.18, 0));
+  const straw = mesh(cyl(0.013, 0.013, 0.5, 8), toon("#3fae5a"), 0.03, 0.42, 0); straw.rotation.z = -0.2; cup.add(straw);
+  g.add(cup);
+  const koper = buildKoper(); koper.position.set(-1.35, 0, 1.4); koper.rotation.y = 0.5; g.add(koper);
+  return g;
+};
 
 // ---------- 3D scene ----------
-const CamRig: React.FC<{ f: number }> = ({ f }) => {
-  const { camera } = useThree();
-  const { pos, look, fov } = camAt(f);
-  const [sx, sy] = shake(f);
-  const c = camera as THREE.PerspectiveCamera;
-  c.position.set(pos[0] + sx, pos[1] + sy, pos[2]);
-  c.fov = fov;
-  c.updateProjectionMatrix();
-  c.lookAt(look[0] + sx * 0.5, look[1] + sy * 0.5, look[2]);
-  return null;
-};
-
-const NIGHT = "#10152f";
-const Scene: React.FC<{ f: number; glow: number }> = ({ f, glow }) => {
-  const { scene } = useThree();
-  const kos = useMemo(() => {
+const Scene: React.FC<{ f: number }> = ({ f }) => {
+  const { scene, camera } = useThree();
+  const world = useMemo(() => {
     const set = buildKos();
     set.ember.visible = false;
     const board = buildBoard();
-    board.swing.rotation.y = Math.PI;
-    const g = new THREE.Group(); g.add(set.root, board.fixed, board.swing);
-    return { g };
+    const faces = [0, 1, 2, 3].map((i) => { const m = flat(0.8, 0.8, boardTex(i), `kos-ep8-papan-${i}`); m.position.set(BOARD_AT[0], BOARD_AT[1], BOARD_AT[2] + 0.03); return m; });
+    const terrace = buildTerrace();
+    const koper = buildKoper();
+    const uang = buildUang();
+    const g = new THREE.Group();
+    g.add(set.root, board.fixed, board.swing, ...faces, terrace.g, koper, uang, buildRoom());
+    const post = set.root.children.filter((o) => Math.abs(o.position.x + 5.78) < 0.01 && Math.abs(o.position.z - 0.9) < 0.01);
+    return { g, post, doors: set.doors, gateL: set.gateL, gateR: set.gateR, faces, terrace, koper, uang };
   }, []);
-  const cast = useMemo(() => ({ apri: new Warga(APRI), endang: new Warga(BU_ENDANG) }) as Record<Who, Warga>, []);
-  const phone = useMemo(() => {
-    // Bu Endang's phone sits in her left hand. The slot is turned back upright every frame (see below), so the lens
-    // sees the pink case and she sees the screen, whatever her arm does.
-    const pink = toon("#e5487a");
-    const slot = new THREE.Group(); slot.position.set(0, -0.3, 0.05); slot.scale.setScalar(1.35);
-    const ph = mesh(rbox(0.18, 0.34, 0.03, 0.03), [pink, pink, pink, pink, pink, toon("#a8ecd0")], 0, 0.1, 0.07);
-    ph.rotation.x = -0.15; slot.add(ph);
-    const lens = mesh(rbox(0.05, 0.05, 0.012, 0.01), toon("#25222b"), -0.045, 0.2, 0.088); slot.add(lens);
-    cast.endang.foreL.add(slot);
-    return slot;
+  const cast = useMemo(() => ({ apri: new Warga(APRI), endang: new Warga(BU_ENDANG), dina: new Warga({ ...DINA, prop: null }), isti: new Warga(ISTI), adit: new Warga(ADIT) }) as Record<Who, Warga>, []);
+  const held = useMemo(() => {
+    const pink = mkPhone("#e5487a"), teal = mkPhone("#4fb8c9"), apriPhone = mkPhone("#e5487a");
+    cast.endang.foreL.add(pink, teal);
+    cast.apri.foreL.add(apriPhone);
+    // the piggy bank sits in the crook of Dina's left arm, kept level the same way as the phones
+    const pig = new THREE.Group(); pig.position.set(0, -0.34, 0.08);
+    const body = mkPiggy(); body.scale.setScalar(0.9); body.position.set(-0.14, -0.2, 0.16); pig.add(body);
+    cast.dina.foreL.add(pig);
+    return { pink, teal, apriPhone, pig };
   }, [cast]);
-  const key = useMemo(() => {
-    // the lamp over the yard: warm, low and frontal so the toon ramp does not split the faces
-    const l = new THREE.DirectionalLight("#ffd9a8", 1.6);
-    l.position.set(4, 5.5, 9);
-    l.castShadow = true;
-    l.shadow.mapSize.set(2048, 2048);
-    const c = l.shadow.camera as THREE.OrthographicCamera;
+  const lights = useMemo(() => {
+    const hemi = new THREE.HemisphereLight();
+    const key = new THREE.DirectionalLight();
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    const c = key.shadow.camera as THREE.OrthographicCamera;
     c.left = -10; c.right = 10; c.top = 10; c.bottom = -10; c.near = 0.5; c.far = 40;
-    l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.radius = 4;
-    return l;
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+    const rim = new THREE.DirectionalLight();
+    const lamp = new THREE.PointLight("#ffd9a0", 0, 13, 2); lamp.position.set(3.1, 4.3, -0.5);
+    const teras = new THREE.PointLight("#ffe2b0", 0, 8, 2); teras.position.set(0, 2.9, -3.3);
+    const glow = new THREE.PointLight("#bff0e0", 0, 5, 2); glow.position.set(TABLE[0] + 0.25, 1.25, TABLE[2] + 0.2);
+    const fill = new THREE.PointLight("#ffe2b0", 0, 9, 2); fill.position.set(8.2, 2.4, 3.4);   // a street lamp, for the shots at the gate
+    const g = new THREE.Group(); g.add(hemi, key, key.target, rim, rim.target, lamp, teras, glow, fill);
+    return { g, hemi, key, rim, lamp, teras, glow, fill };
   }, []);
   const fx = useMemo(() => ({
     bloom: new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.5, luminanceThreshold: 0.82, mipmapBlur: true }),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
   }), []);
 
-  if (!(scene.background instanceof THREE.Color)) scene.background = new THREE.Color(NIGHT);
-  if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(NIGHT, 26, 62);
-  fx.bloom.intensity = 0.5 + glow * 0.2;
+  const { s, d, k } = shotAt(f);
+  const t = f / 30;
+  const stage = s.cast(f, d, k);
+  const pr: Props = s.props ? s.props(f, d, k) : {};
 
-  const st = { apri: DIRECT.apri(f), endang: DIRECT.endang(f) };
-  (Object.keys(cast) as Who[]).forEach((k, i) => {
-    const w = cast[k];
-    const s = st[k];
-    w.root.visible = s.vis;
-    if (!s.vis) return;
+  // ---- look ----
+  const L = LOOKS[s.look];
+  const dim = s.look === "kamar" ? 1 - 0.85 * lightsOut(f) : 1;
+  if (!(scene.background instanceof THREE.Color)) scene.background = new THREE.Color();
+  (scene.background as THREE.Color).set(L.bg);
+  if (!(scene.fog instanceof THREE.Fog)) scene.fog = new THREE.Fog(L.bg, L.fog[0], L.fog[1]);
+  const fog = scene.fog as THREE.Fog; fog.color.set(L.bg); fog.near = L.fog[0]; fog.far = L.fog[1];
+  const c0: V3 = s.look === "kamar" ? ROOM : [0, 0, 0];
+  lights.hemi.color.set(L.hemi[0]); lights.hemi.groundColor.set(L.hemi[1]); lights.hemi.intensity = L.hemi[2] * dim;
+  lights.key.color.set(L.key[0]); lights.key.intensity = L.key[1] * dim;
+  lights.key.position.set(c0[0] + L.key[2][0], L.key[2][1], c0[2] + L.key[2][2]);
+  lights.key.target.position.set(...c0); lights.key.target.updateMatrixWorld();
+  lights.rim.color.set(L.rim[0]); lights.rim.intensity = L.rim[1] * dim;
+  lights.rim.position.set(c0[0] - 7, 6, c0[2] - 8);
+  lights.rim.target.position.set(...c0); lights.rim.target.updateMatrixWorld();
+  lights.lamp.intensity = L.lamp; lights.teras.intensity = L.teras;
+  const glow = pr.glow ?? 0;
+  lights.glow.intensity = glow * 2.4;
+  fx.bloom.intensity = L.bloom[0];
+  (fx.bloom as unknown as { luminanceMaterial: { threshold: number } }).luminanceMaterial.threshold = L.bloom[1];
+
+  // ---- camera ----
+  const b = s.b ?? s.a, e = ease(k);
+  const pos = lerp3(s.a.pos, b.pos, e), look = lerp3(s.a.look, b.look, e);
+  const [sx, sy] = shake(f);
+  const wx = s.wob ? Math.sin(f * 0.21) * 0.035 + Math.sin(f * 0.47) * 0.015 : 0, wy = s.wob ? Math.cos(f * 0.17) * 0.03 : 0;
+  const cam = camera as THREE.PerspectiveCamera;
+  cam.position.set(pos[0] + sx + wx, pos[1] + sy + wy, pos[2]);
+  cam.fov = lerp(s.a.fov, b.fov, e);
+  cam.updateProjectionMatrix();
+  cam.lookAt(look[0] + sx * 0.5, look[1] + sy * 0.5, look[2]);
+
+  // ---- props ----
+  const phone = pr.phone ?? "endang";
+  const pig = pr.pig ?? true;
+  held.pink.visible = phone === "endang";
+  held.teal.visible = phone === "dina";
+  held.apriPhone.visible = phone === "apri";
+  held.pig.visible = pig;
+  world.terrace.phone.visible = phone === "meja";
+  world.terrace.lit.visible = glow > 0.5;
+  const bs = pr.board ?? boardAt(f);
+  world.faces.forEach((m, i) => { m.visible = i === bs; m.scale.setScalar(i === bs && pr.boardPop !== undefined ? interpolate(f, [pr.boardPop, pr.boardPop + 4, pr.boardPop + 8], [1.25, 0.97, 1], CL) : 1); });
+  world.koper.visible = !!pr.koper;
+  if (pr.koper) { world.koper.position.set(...pr.koper.pos); world.koper.rotation.set(...(pr.koper.rot ?? [0, 0, 0])); }
+  world.uang.visible = !!pr.uang;
+  if (pr.uang) world.uang.position.set(...pr.uang);
+  world.doors.forEach((leaf, i) => { leaf.rotation.y = pr.doors && (i === 1 || i === 2) ? -1.15 * pr.doors[i - 1] : 0; });
+  world.post.forEach((o) => { o.visible = !pr.tangga; });
+  world.gateL.rotation.y = pr.gate ? 1.3 : 0;
+  world.gateR.rotation.y = pr.gate ? -1.3 : 0;
+  lights.fill.intensity = pr.gate ? 9 : 0;
+
+  // ---- cast ----
+  WHO.forEach((who, i) => {
+    const w = cast[who];
+    const a = stage[who];
+    w.root.visible = !!a;
+    if (!a) return;
+    const base = a.walk !== undefined ? walkPose(a.walk, 1.1) : idlePose(t, i * 1.7);
+    const def: Pose = {};
+    if (who === "apri") def.armR = CUP;
+    if (who === "endang") { def.armR = REST; if (phone === "endang" || phone === "dina") def.armL = PHONE; }
+    if (who === "isti") def.armR = FILM;
+    if (who === "dina" && pig) { def.armL = PIG_L; def.armR = PIG_R; }
+    const pose: Pose = { ...base, ...def, ...a.pose, turn: a.turn ?? 0 };
+    if (a.sit !== undefined) { pose.bob = -0.05; pose.legL = a.sit; pose.legR = a.sit; }
     w.root.rotation.set(0, 0, 0);
-    w.setPose(s.pose);
-    w.root.position.set(...s.pos);
-    w.setFace(s.expr, s.talk, s.expr === "terpesona" || s.expr === "ketawa" ? 0 : blinkAt(f, i));
-    if (s.tea !== undefined) w.setTea(s.tea);
+    w.setPose(pose);
+    if (a.lie !== undefined) w.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.lie).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
+    w.root.position.set(...a.pos);
+    w.handR.visible = !a.noProp;
+    w.setFace(a.expr, talking(who, f), a.blink ?? (a.expr === "terpesona" || a.expr === "ketawa" ? 0 : blinkAt(f, i)));
+    if (who === "apri") { w.setTea(teaAt(f)); upright(held.apriPhone, pose.armL); }
+    if (who === "endang") { upright(held.pink, pose.armL); upright(held.teal, pose.armL); }
+    if (who === "dina") upright(held.pig, pose.armL);
     w.root.updateMatrixWorld(true);
   });
-  // undo her arm's rotation (upper arm, then forearm) so the phone stays upright
-  const el = st.endang.pose.armL ?? {};
-  const qa = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(el.swing ?? 0), 0, 0.12 + (el.raise ?? 0)));
-  phone.quaternion.copy(qa.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-(el.bend ?? 0), 0, 0))).invert());
-  // a little of the screen on her face while she holds it up
-  const screen = 0.5 * (1 - ease(seg(f, AWAY, AWAY + 8))) + 0.4 * ease(seg(f, STEPS + 6, STEPS + 16)) * (1 - ease(seg(f, TO_APRI9 + 10, TO_APRI9 + 24)));
 
   return (
     <>
-      <CamRig f={f} />
-      <hemisphereLight args={["#8496f0", "#232040", 0.62]} />
-      <primitive object={key} />
-      <directionalLight args={[glow > 0.3 ? "#c9a2ff" : "#7f95ff", 1.3 + glow * 0.3]} position={[-7, 6, -8]} />
-      <pointLight args={["#ffd9a0", 16, 13, 2]} position={[3.1, 4.3, -0.5]} />
-      {/* the terrace lamp, under the balcony */}
-      <pointLight args={["#ffe2b0", 7, 8, 2]} position={[0, 2.9, -3.3]} />
-      <pointLight args={["#bff0e0", screen, 3, 2]} position={[ENDANG_AT[0] + 0.2, 1.5, ENDANG_AT[2] + 1.1]} />
-      <primitive object={kos.g} dispose={null} />
-      {(Object.keys(cast) as Who[]).map((k) => <primitive key={k} object={cast[k].root} dispose={null} />)}
+      <primitive object={lights.g} dispose={null} />
+      <primitive object={world.g} dispose={null} />
+      {WHO.map((who) => <primitive key={who} object={cast[who].root} dispose={null} />)}
       <EffectComposer multisampling={4}>
         <primitive object={fx.bloom} dispose={null} />
         <primitive object={fx.tone} dispose={null} />
@@ -385,316 +558,65 @@ const Scene: React.FC<{ f: number; glow: number }> = ({ f, glow }) => {
   );
 };
 
-// ---------- overlays ----------
-const Spark: React.FC<{ x: number; y: number; s: number; o: number }> = ({ x, y, s, o }) => (
-  <svg style={{ position: "absolute", left: x - s, top: y - s, width: s * 2, height: s * 2, opacity: o, filter: "drop-shadow(0 0 12px #fff)" }} viewBox="-10 -10 20 20">
-    <path d="M0,-10 Q1.2,-1.2 10,0 Q1.2,1.2 0,10 Q-1.2,1.2 -10,0 Q-1.2,-1.2 0,-10Z" fill="#fff" />
-  </svg>
-);
-const SPARKS: [number, number, number][] = [[180, 520, 30], [880, 420, 44], [760, 820, 22], [140, 1100, 26], [960, 1180, 34], [520, 300, 18], [300, 760, 16], [640, 1340, 24], [90, 1480, 20], [990, 900, 16], [420, 1000, 14], [820, 1500, 20]];
-const Glow: React.FC<{ f: number; g: number }> = ({ f, g }) => {
-  if (g <= 0.01) return null;
-  return (
-    <>
-      <AbsoluteFill style={{ background: `radial-gradient(ellipse at 55% 45%, rgba(255,255,255,0) 45%, rgba(255,150,200,${0.3 * g}) 100%)` }} />
-      {SPARKS.map(([x, y, s], i) => {
-        const tw = 0.5 + 0.5 * Math.sin(f * 0.18 + i * 1.7);
-        return <Spark key={i} x={x + Math.sin(f * 0.02 + i) * 10} y={y - ((f * 0.6 + i * 40) % 60)} s={s * (0.7 + tw * 0.5)} o={g * (0.3 + tw * 0.55)} />;
-      })}
-    </>
-  );
-};
-
-const chip = (bg: string, color: string, size: number): React.CSSProperties => ({ fontFamily, fontWeight: 700, fontSize: size, color, background: bg, padding: "6px 26px", borderRadius: 22, boxShadow: "0 8px 0 rgba(0,0,0,0.2)", whiteSpace: "nowrap" });
-const popIn = (f: number, at: number) => interpolate(f, [at, at + 5, at + 8], [0, 1.12, 1], CL);
-const INK = "#0d0f18";
-const SENDER = "+62 8xx-xxxx-x912";
-
-/** a chat app, no particular one */
-const PhoneFrame: React.FC<{ children: React.ReactNode; top?: number; tf?: string }> = ({ children, top = 400, tf }) => (
-  <div style={{ position: "absolute", top, left: 140, width: 800, height: 1060, borderRadius: 70, background: "#e9e2d6", border: "12px solid #262a3a", overflow: "hidden", transform: tf, boxShadow: "0 40px 90px rgba(0,0,0,0.6)", fontFamily }}>
-    <div style={{ height: 150, background: "#1f6f5c", display: "flex", alignItems: "center", gap: 22, padding: "0 34px" }}>
-      <div style={{ width: 92, height: 92, borderRadius: 46, background: "#b9c2c0", color: "#fff", fontWeight: 700, fontSize: 60, textAlign: "center", lineHeight: "92px" }}>?</div>
-      <div>
-        <div style={{ fontWeight: 700, fontSize: 46, lineHeight: 1.1, color: "#fff" }}>{SENDER}</div>
-        <div style={{ fontWeight: 600, fontSize: 30, color: "#bfe6da" }}>nomor tidak dikenal</div>
-      </div>
-    </div>
-    {children}
-  </div>
-);
-const FileBubble: React.FC<{ press?: number }> = ({ press = 0 }) => (
-  <div style={{ margin: "26px 0 0 30px", width: 660, background: "#fff", borderRadius: "8px 30px 30px 30px", padding: 22, boxShadow: "0 4px 0 rgba(0,0,0,0.08)" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 20, background: "#f1ede4", borderRadius: 18, padding: 18 }}>
-      <div style={{ width: 96, height: 112, borderRadius: 14, background: "#d9c7a3", fontSize: 64, textAlign: "center", lineHeight: "112px" }}>📄</div>
-      <div>
-        <div style={{ fontWeight: 700, fontSize: 54, lineHeight: 1.1, color: "#23252f" }}>Undangan<br />Pernikahan.apk</div>
-        <div style={{ marginTop: 6, fontWeight: 600, fontSize: 34, color: "#7c8194" }}>5,8 MB · APK</div>
-      </div>
-    </div>
-    <div style={{ marginTop: 16, textAlign: "center", fontWeight: 700, fontSize: 54, color: press > 0.5 ? "#fff" : "#1f6f5c", background: press > 0.5 ? "#1f6f5c" : "transparent", border: "5px solid #1f6f5c", borderRadius: 18, padding: "8px 0" }}>BUKA</div>
-    <div style={{ marginTop: 6, textAlign: "right", fontWeight: 600, fontSize: 26, color: "#9aa0b2" }}>19.42</div>
-  </div>
-);
-
-/* ---- hook: the chat, and her thumb on its way to "BUKA" ---- */
-const Hook: React.FC<{ f: number }> = ({ f }) => {
-  if (f >= HOOK_END) return null;
-  const pop = interpolate(f, [0, 4, 7], [0.92, 1.04, 1], CL);
-  const msg = popIn(f, 12);
-  const up = ease(seg(f, 26, HOOK_END - 2));
-  return (
-    <AbsoluteFill style={{ background: INK, fontFamily }}>
-      <div style={{ position: "absolute", top: 134, left: 0, right: 40, textAlign: "right", transform: `scale(${popIn(f, 2)})`, transformOrigin: "right center" }}>
-        <span style={chip("#ffd85c", "#3a2333", 50)}>dari nomor asing… buka?</span>
-      </div>
-      <PhoneFrame tf={`scale(${pop})`}>
-        <div style={{ textAlign: "center", marginTop: 22 }}><span style={{ fontWeight: 600, fontSize: 28, color: "#5c6274", background: "#d6cfc2", padding: "4px 20px", borderRadius: 12 }}>Hari ini</span></div>
-        <FileBubble />
-        <div style={{ margin: "18px 0 0 30px", display: "inline-block", background: "#fff", borderRadius: "8px 30px 30px 30px", padding: "16px 26px", fontWeight: 600, fontSize: 44, color: "#23252f", transform: `scale(${msg})`, transformOrigin: "left top", boxShadow: "0 4px 0 rgba(0,0,0,0.08)" }}>Kami harap kehadirannya 🙏</div>
-      </PhoneFrame>
-      {/* the thumb */}
-      <div style={{ position: "absolute", left: 480 + Math.sin(f * 0.9) * 4, top: lerp(1950, 1000, up), width: 170, height: 1000, borderRadius: 85, background: "#c98f63", border: `8px solid ${INK}`, transform: "rotate(-14deg)", transformOrigin: "top center" }}>
-        <div style={{ position: "absolute", top: 20, left: 32, width: 92, height: 78, borderRadius: "44px 44px 26px 26px", background: "#e9b9a0" }} />
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-/* ---- insert: look at the end of the name ---- */
-const Apk: React.FC<{ f: number }> = ({ f }) => {
-  if (f < APK || f >= TO_APRI5) return null;
-  const zoom = interpolate(f, [APK, APK + 8], [0.8, 1], CL);
-  const ring = interpolate(f, [CIRCLE, CIRCLE + 6, CIRCLE + 9], [0, 1.15, 1], CL);
-  const stamp = popIn(f, IS_APP);
-  const rowA = interpolate(f, [COMPARE, COMPARE + 6], [0, 1], CL);
-  const rowB = interpolate(f, [COMPARE + 10, COMPARE + 16], [0, 1], CL);
-  const row = (k: number, icon: string, what: string, verdict: string, good: boolean) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 20, margin: "0 50px 18px", padding: "14px 26px", borderRadius: 24, background: good ? "#e7f6ee" : "#ffe3e3", border: `6px solid ${good ? "#2f7a64" : "#e5283c"}`, opacity: k, transform: `translateX(${(1 - k) * 40}px)` }}>
-      <div style={{ fontSize: 66 }}>{icon}</div>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontWeight: 700, fontSize: 48, lineHeight: 1.1, color: "#23252f" }}>{what}</div>
-        <div style={{ fontWeight: 700, fontSize: 40, color: good ? "#2f7a64" : "#e5283c" }}>{verdict}</div>
-      </div>
-      <div style={{ fontSize: 64 }}>{good ? "✅" : "⚠️"}</div>
-    </div>
-  );
-  return (
-    <AbsoluteFill style={{ background: INK, fontFamily }}>
-      <div style={{ position: "absolute", top: 330, left: 50, right: 50, background: "#fff", borderRadius: 40, padding: "30px 40px 36px", transform: `scale(${zoom})`, boxShadow: "0 30px 70px rgba(0,0,0,0.5)" }}>
-        <div style={{ fontWeight: 600, fontSize: 40, color: "#7c8194" }}>nama file</div>
-        <div style={{ fontWeight: 700, fontSize: 96, lineHeight: 1.12, color: "#23252f" }}>
-          Undangan<br />Pernikahan
-          <span style={{ position: "relative", display: "inline-block", color: ring > 0 ? "#e5283c" : "#23252f", padding: "0 6px" }}>
-            .apk
-            <span style={{ position: "absolute", left: -22, right: -22, top: -4, bottom: -8, border: "10px solid #e5283c", borderRadius: "50%", transform: `scale(${ring}) rotate(-4deg)`, opacity: clamp01(ring) }} />
-          </span>
-        </div>
-        <div style={{ marginTop: 26, display: "inline-block", ...chip("#e5283c", "#fff", 70), transform: `scale(${stamp}) rotate(-3deg)`, transformOrigin: "left center", opacity: clamp01(stamp) }}>.apk = APLIKASI</div>
-      </div>
-      <div style={{ position: "absolute", top: 890, left: 0, right: 0 }}>
-        {row(rowA, "🖼️", "Gambar atau link", "undangan asli", true)}
-        {row(rowB, "📦", "File .apk", "aplikasi, bukan undangan", false)}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-/* ---- what the app does once it is in, then what that means for her ---- */
-const Threat: React.FC<{ f: number }> = ({ f }) => {
-  if (f < TO_APRI5 || f >= AWAY) return null;
-  if (f < DRAIN) {
-    const a = popIn(f, W("i05", "dipasang") - 2);
-    const b = popIn(f, W("i05", "baca") - 2);
-    return (
-      <div style={{ position: "absolute", top: 290, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-        <div style={{ ...chip("#fffdf6", "#3a2333", 52), transform: `scale(${a}) rotate(-2deg)` }}>📦 aplikasinya terpasang</div>
-        <div style={{ ...chip("#e5283c", "#fff", 56), transform: `scale(${b}) rotate(2deg)` }}>👀 baca SMS kode bank</div>
-      </div>
-    );
-  }
-  const left = 1 - ease(seg(f, DRAIN + 6, DRAIN + 46));
-  const zero = popIn(f, DRAIN + 44);
-  return (
-    <div style={{ position: "absolute", top: 280, left: 140, right: 140, fontFamily, background: "rgba(13,15,24,0.92)", borderRadius: 30, padding: "18px 30px 26px", transform: `scale(${popIn(f, DRAIN)})` }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontWeight: 700, fontSize: 48, color: "#fff" }}>💰 TABUNGAN</span>
-        <span style={{ fontWeight: 700, fontSize: 60, color: "#ff5a6a", transform: `scale(${zero})`, opacity: clamp01(zero) }}>Rp0</span>
-      </div>
-      <div style={{ marginTop: 12, height: 44, borderRadius: 22, background: "#2b3046", overflow: "hidden" }}>
-        <div style={{ width: `${left * 100}%`, height: "100%", borderRadius: 22, background: left > 0.4 ? "#3fae5a" : "#e5283c" }} />
-      </div>
-    </div>
-  );
-};
-
-/* ---- the three steps (the first and "hapus aplikasinya" are on screen only) ---- */
-const Steps: React.FC<{ f: number }> = ({ f }) => {
-  if (f < STEPS || f >= BLOCK) return null;
-  const head = interpolate(f, [STEPS + 1, STEPS + 7], [0, 1], CL);
-  const at = [STEPS + 6, W("i07", "Blokir") + 10, W("i07", "Kalau") - 2];
-  const sub: [string, number][] = [["✈️ mode pesawat", W("i07", "mode") - 2], ["🗑 hapus aplikasinya", W("i07", "terus") - 8], ["📞 telepon bank", W("i07", "telepon") - 2]];
-  const step = (i: number, n: string, txt: string, color: string) => {
-    const k = interpolate(f, [at[i], at[i] + 6], [0, 1], CL);
-    return (
-      <div style={{ display: "flex", alignItems: "center", gap: 22, marginTop: 16, opacity: k, transform: `translateX(${(1 - k) * 40}px)` }}>
-        <div style={{ width: 84, height: 84, borderRadius: 42, background: color, color: "#fff", fontWeight: 700, fontSize: 56, textAlign: "center", lineHeight: "84px", flexShrink: 0 }}>{n}</div>
-        <div style={{ fontWeight: 700, fontSize: 54, lineHeight: 1.1, color: "#23252f" }}>{txt}</div>
-      </div>
-    );
-  };
-  return (
-    <div style={{ position: "absolute", top: 250, left: 50, right: 50, fontFamily }}>
-      <div style={{ opacity: head, fontWeight: 700, fontSize: 52, color: "#fff", background: "#e5283c", borderRadius: "28px 28px 0 0", padding: "12px 30px" }}>DAPAT FILE .APK?</div>
-      <div style={{ opacity: head, background: "rgba(255,253,246,0.97)", borderRadius: "0 0 28px 28px", padding: "8px 30px 26px", boxShadow: "0 12px 0 rgba(0,0,0,0.25)" }}>
-        {step(0, "1", "Jangan dibuka", "#e5283c")}
-        {step(1, "2", "Blokir & laporkan nomornya", "#f08a3c")}
-        {step(2, "3", "Terlanjur dipasang?", "#2f7a64")}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "14px 0 0 106px" }}>
-          {sub.map(([txt, a]) => <div key={txt} style={{ ...chip("#2f7a64", "#fff", 42), boxShadow: "none", transform: `scale(${popIn(f, a)})` }}>{txt}</div>)}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* ---- insert: blocked ---- */
-const Block: React.FC<{ f: number }> = ({ f }) => {
-  if (f < BLOCK || f >= TO_END8) return null;
-  const k = f - BLOCK;
-  const done = popIn(f, BLOCK + 12);
-  return (
-    <AbsoluteFill style={{ background: INK, fontFamily }}>
-      <PhoneFrame top={330} tf={`scale(${interpolate(k, [0, 5], [0.92, 1], CL)})`}>
-        <div style={{ opacity: 0.35 }}><FileBubble /></div>
-        <div style={{ position: "absolute", left: 60, right: 60, top: 330, background: "#fff", borderRadius: 34, padding: "30px 34px", boxShadow: "0 20px 50px rgba(0,0,0,0.35)" }}>
-          <div style={{ fontWeight: 700, fontSize: 52, lineHeight: 1.15, color: "#23252f" }}>Blokir nomor ini?</div>
-          <div style={{ fontWeight: 600, fontSize: 38, color: "#7c8194" }}>{SENDER}</div>
-          <div style={{ marginTop: 22, textAlign: "center", fontWeight: 700, fontSize: 46, color: "#fff", background: k >= 6 ? "#a81d2c" : "#e5283c", borderRadius: 20, padding: "12px 0", transform: `scale(${k >= 6 && k < 10 ? 0.95 : 1})` }}>BLOKIR & LAPORKAN</div>
-        </div>
-        <div style={{ position: "absolute", left: 0, right: 0, top: 700, textAlign: "center", transform: `scale(${done})`, opacity: clamp01(done) }}>
-          <span style={chip("#2f7a64", "#fff", 60)}>✅ Nomor diblokir</span>
-        </div>
-      </PhoneFrame>
-    </AbsoluteFill>
-  );
-};
-
-/** captions for the turn at the end */
-const Beat: React.FC<{ f: number }> = ({ f }) => {
-  const hope = f >= W("i09", "tunggakan") - 2 && f < TO_END10;
-  const no = f >= W("i10", "Utang") - 2 && f < REACT;
-  if (!hope && !no) return null;
-  const at = hope ? W("i09", "tunggakan") - 2 : W("i10", "Utang") - 2;
-  return (
-    <div style={{ position: "absolute", top: 300, left: 0, right: 0, textAlign: "center", transform: `scale(${popIn(f, at)}) rotate(${hope ? -2 : 2}deg)` }}>
-      <span style={hope ? chip("#ffd85c", "#3a2333", 56) : chip("#7a4fa3", "#fff", 64)}>{hope ? "nunggak 3 bulan → dipotong? 🥺" : "UTANG TETAP UTANG"}</span>
-    </div>
-  );
-};
-
-const NameCard: React.FC<{ f: number }> = ({ f }) => {
-  const c = NAME_CARDS.find((n) => f >= n.at && f < n.at + (n.dur ?? 54));
-  if (!c) return null;
-  const k = f - c.at, d = c.dur ?? 54;
-  const inS = interpolate(k, [0, 6, 9], [0, 1.12, 1], { extrapolateRight: "clamp" });
-  const out = interpolate(k, [d - 8, d], [1, 0], CL);
-  return (
-    <div style={{ position: "absolute", top: 210, left: 60, transform: `scale(${inS}) rotate(-3deg)`, transformOrigin: "left center", opacity: out, fontFamily }}>
-      <div style={{ display: "inline-block", background: c.color, color: "#fff", fontWeight: 700, fontSize: 64, padding: "6px 26px", borderRadius: 18, boxShadow: "0 8px 0 rgba(0,0,0,0.18)" }}>{c.name}</div>
-      <br />
-      <div style={{ marginTop: 10, display: "inline-block", background: "#fff", color: "#3a2333", fontWeight: 600, fontSize: 36, padding: "6px 20px", borderRadius: 14, boxShadow: "0 6px 0 rgba(0,0,0,0.12)" }}>{c.sub}</div>
-    </div>
-  );
-};
-
-const NAMES: Record<Who, string> = { apri: "APRI", endang: "BU ENDANG" };
-const Subtitle: React.FC<{ f: number }> = ({ f }) => {
-  const l = voice.lines.find((x) => f >= x.start - 2 && f <= x.end + 8);
-  if (!l || f >= END_CARD) return null;
-  return (
-    <div style={{ position: "absolute", bottom: 360, left: 50, right: 50, textAlign: "center", fontFamily }}>
-      <div style={{ display: "inline-block", fontWeight: 700, fontSize: 34, color: "#3a2333", background: "#ffd85c", padding: "4px 18px", borderRadius: 12, marginBottom: 12 }}>{NAMES[l.who as Who]}</div>
-      <div style={{ fontWeight: 700, fontSize: 60, lineHeight: 1.18 }}>
-        {l.words.map((w, i) => {
-          const on = f >= w.f;
-          return <span key={i} style={{ color: on ? (f <= w.e ? "#ffe066" : "#fff") : "rgba(255,255,255,0.55)", WebkitTextStroke: "10px #3a2333", paintOrder: "stroke fill", marginRight: 14, display: "inline-block" }}>{w.w}</span>;
-        })}
-      </div>
-    </div>
-  );
-};
-
-// The end card is the question Bu Endang just asked, and who to send this to.
-const EndCard: React.FC<{ f: number }> = ({ f }) => {
-  const k = f - END_CARD;
-  if (k < 0) return null;
-  const head = interpolate(k, [2, 8], [0, 1], CL);
-  const a = interpolate(k, [10, 16, 20], [0, 1.08, 1], CL);
-  const b = interpolate(k, [22, 28, 32], [0, 1.08, 1], CL);
-  const send = interpolate(k, [38, 46], [0, 1], CL);
-  const box = (txt: string, s: number, rot: number, color: string, size: number) => (
-    <div style={{ margin: "0 70px", textAlign: "center", background: color, borderRadius: 40, padding: "16px 20px 22px", color: "#fff", fontWeight: 700, fontSize: size, lineHeight: 1.05, opacity: clamp01(s), transform: `scale(${s}) rotate(${rot}deg)`, boxShadow: "0 16px 0 rgba(0,0,0,0.35)" }}>{txt}</div>
-  );
-  return (
-    <AbsoluteFill style={{ background: "#101019", fontFamily }}>
-      <div style={{ position: "absolute", top: 200, left: 60, right: 60, textAlign: "center", opacity: head }}>
-        <div style={{ fontWeight: 600, fontSize: 54, lineHeight: 1.2, color: "#aab0c8" }}>Apri nyelametin<br />tabungan Bu Endang.</div>
-        <div style={{ marginTop: 18, fontWeight: 700, fontSize: 92, color: "#ffd85c" }}>Tunggakannya…</div>
-      </div>
-      <div style={{ position: "absolute", top: 520, left: 0, right: 0 }}>
-        {box("DIPOTONG", a, -2, "#2f7a64", 132)}
-        <div style={{ textAlign: "center", fontWeight: 700, fontSize: 60, color: "#8b90a6", margin: "14px 0 10px", opacity: clamp01(b) }}>atau</div>
-        {box("TETAP BAYAR PENUH", b, 2, "#7a4fa3", 104)}
-      </div>
-      <div style={{ position: "absolute", top: 1220, left: 60, right: 60, textAlign: "center", opacity: send, transform: `translateY(${(1 - send) * 24}px)` }}>
-        <div style={{ fontWeight: 700, fontSize: 66, lineHeight: 1.18, color: "#fff" }}>Kirim video ini ke<br />orang tua kalian 🙏</div>
-        <div style={{ marginTop: 16, fontWeight: 600, fontSize: 40, color: "#8b90a6" }}>undangan asli tidak pernah berakhiran .apk</div>
-      </div>
-    </AbsoluteFill>
-  );
-};
-
 // ---------- audio ----------
 const sfx = (name: string) => staticFile(`sfx/kos/${name}.wav`);
 const SFX: [number, string, number][] = [
-  [0, "notif", 0.5], [12, "pop", 0.35], [HOOK_END, "whoosh", 0.25], [ARRIVE - 2, "whoosh", 0.4], [ARRIVE + 2, "scratch", 0.4], [SWAT, "dug", 0.5], [SWAT + 12, "dug", 0.4],
-  [W("i03", "Bayar") - 2, "tetot", 0.35], [APK, "whoosh", 0.35], [CIRCLE, "ding", 0.4], [IS_APP, "thud", 0.45], [COMPARE, "pop", 0.35], [COMPARE + 10, "pop", 0.35],
-  [W("i05", "dipasang") - 2, "pop", 0.35], [W("i05", "baca") - 2, "tit", 0.4], [DRAIN, "whoosh", 0.3], [DRAIN + 44, "womp", 0.45], [AWAY + 2, "boing", 0.35],
-  [STEPS, "whoosh", 0.3], [STEPS + 6, "ding", 0.3], [W("i07", "Blokir") + 10, "ding", 0.3], [W("i07", "Kalau") - 2, "ding", 0.3],
-  [W("i07", "mode") - 2, "pop", 0.3], [W("i07", "terus") - 8, "pop", 0.3], [W("i07", "telepon") - 2, "pop", 0.3],
-  [BLOCK + 6, "tit", 0.45], [BLOCK + 12, "chime", 0.5], [TO_APRI9 + 6, "chime", 0.35], [W("i10", "Utang") - 2, "thud", 0.4], [REACT + 4, "womp", 0.45],
-  [ASK, "whoosh", 0.25], [END_CARD, "sting", 0.5], [END_CARD + 10, "pop", 0.4], [END_CARD + 22, "pop", 0.4], [END_CARD + 38, "ding", 0.4],
-  ...NAME_CARDS.map((n) => [n.at, "pop", 0.4] as [number, string, number]),
+  [K.MALING + 4, "thud", 0.55], [K.MALING + 4, "scratch", 0.35], [K.KOPER1, "whoosh", 0.3], [K.APRI2 + 2, "womp", 0.4], [K.SEPAKAT, "whoosh", 0.25],
+  [K.KEMARIN, "whoosh", 0.3], [K.NUNGGAK, "thud", 0.35], [K.DOMPET, "pop", 0.35], [K.DOMPET + 14, "tetot", 0.35], [K.PIN, "whoosh", 0.25],
+  [K.LIVE1, "notif", 0.45], [K.LIVE1 + 8, "pop", 0.25], [K.LIVE1 + 17, "pop", 0.25], [K.LIVE1 + 26, "pop", 0.25], [K.LIVE1 + 35, "pop", 0.25],
+  [K.ADIT1, "whoosh", 0.35], [K.ADIT1 + 16, "pop", 0.4], [K.ADIT1 + 26, "pop", 0.4],
+  [K.LEMPAR + 3, "whoosh", 0.45], [K.LEMPAR + 24, "thud", 0.6], [K.LEMPAR + 30, "dug", 0.4], [K.KELUAR, "dug", 0.35],
+  [K.TURUN, "chime", 0.3], [K.JAMIN + 2, "kaching", 0.4], [K.CELENG, "whoosh", 0.2], [K.HABIS + 12, "srooot", 0.5],
+  [K.HARI + 2, "pop", 0.4], [K.HARI + 13, "pop", 0.4], [K.HARI + 26, "pop", 0.4], [K.SEMBUNYI, "whoosh", 0.25],
+  [W("j12", "pintu") - 3, "tektek", 0.5], [W("j12", "dobel") - 3, "tektek", 0.55],
+  [K.SALDO + 12, "notif", 0.5], [K.SALDO + 14, "thud", 0.4], [K.SENTUH, "whoosh", 0.25], [K.KOMPLOT, "dug", 0.35],
+  [K.LAYAR + 2, "notif", 0.5], [K.OTP + 4, "tit", 0.5], [W("j16", "OTP") + 12, "notif", 0.5], [W("j17", "inget") - 2, "ding", 0.4],
+  [K.PAMER, "whoosh", 0.3], [K.KATANYA, "pop", 0.35], [W("j17", "dibuka") - 4, "pop", 0.35],
+  [K.MALAM4, "whoosh", 0.3], [K.ACARA, "thud", 0.3],
+  [K.SETELAN, "pop", 0.35], [K.IZIN, "tit", 0.45], [K.IZIN + 12, "whoosh", 0.2], [K.SMS, "tit", 0.45], [K.DAFTAR, "whoosh", 0.2], [K.DAFTAR + 6, "pop", 0.3], [K.DAFTAR + 16, "pop", 0.3], [W("j20", "boleh"), "pop", 0.3],
+  [K.ADA, "whoosh", 0.25], [K.LINGKAR, "thud", 0.5], [K.LINGKAR, "scratch", 0.3], [K.PERSIS, "whoosh", 0.25], [K.PERSIS + 14, "thud", 0.45],
+  [K.KOTAK + 6, "notif", 0.4], [K.KOTAK + 18, "notif", 0.4], [K.KOTAK + 30, "notif", 0.4],
+  [K.TERUS + 2, "pop", 0.35], [K.TERUS + 18, "pop", 0.35], [W("j24", "malingnya") - 4, "thud", 0.4], [K.JEMPOL + 4, "womp", 0.45],
+  [K.NOLEH, "whoosh", 0.3], [W("j25", "ganti") - 2, "ding", 0.45], [K.RALAT, "whoosh", 0.35], [K.RALAT + 30, "pop", 0.4], [K.RALAT + 44, "pop", 0.4],
+  [K.PESAWAT + 10, "tit", 0.45], [K.HAPUS + 10, "tit", 0.45], [K.HAPUS + 16, "poof", 0.5], [K.TELEPON + 2, "tit", 0.4], [K.TELEPON + 30, "chime", 0.4],
+  [K.SELAMAT, "ding", 0.35], [K.TUNJUK + 2, "whoosh", 0.3], [K.MAAF, "thud", 0.3], [K.TUNDUK + 4, "womp", 0.35],
+  [K.BALIK + 16, "kaching", 0.4], [K.SENYUM + 10, "kaching", 0.35], [K.NAIK + 4, "chime", 0.45],
+  [S("j31") - 6, "poof", 0.5], [W("j31", "tunggakan") - 2, "tetot", 0.3], [K.PADAM, "tit", 0.45],
+  [K.END, "sting", 0.5], [K.END + 8, "pop", 0.4], [K.END + 15, "pop", 0.4], [K.END + 22, "ding", 0.4],
+];
+/** crickets at night, birds by day: one stretch per run of shots with the same sky */
+const BEDS = (() => {
+  const out: { from: number; to: number; name: string }[] = [];
+  SHOTS.forEach((sh, i) => {
+    const to = i + 1 < SHOTS.length ? SHOTS[i + 1].from : K.END;
+    const name = sh.look === "siang" || sh.look === "pagi" ? "burung" : "jangkrik";
+    const last = out[out.length - 1];
+    if (last && last.name === name) last.to = to; else out.push({ from: sh.from, to, name });
+  });
+  return out;
+})();
+// music stays low on purpose: a trending sound can be laid over the upload without the two fighting
+const MUSIC: [number, number, string, number][] = [
+  [0, K.SEPI, "bgm", 0.09], [K.HARI, K.SALDO, "bgm", 0.09], [K.TENGAH, K.MALAM4, "tegang", 0.26], [K.SETELAN, K.NOLEH, "tegang", 0.22], [K.RALAT, K.END, "bgm", 0.1],
 ];
 
 export const KosEp8: React.FC = () => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const { s } = shotAt(frame);
-  const glow = frame >= END_CARD ? 0 : s.glow ?? 0;
-  const vol = (base: number, len: number, fadeIn = 20, fadeOut = 15) => (fr: number) => base * interpolate(fr, [0, fadeIn, len - fadeOut, len], [0, 1, 1, 0], CL);
-  const in3d = frame < END_CARD;
+  const L = LOOKS[s.look];
+  const vol = (base: number, len: number, fadeIn = 12, fadeOut = 12) => (fr: number) => base * interpolate(fr, [0, fadeIn, len - fadeOut, len], [0, 1, 1, 0], CL);
+  const in3d = frame < K.END;
   return (
-    <AbsoluteFill style={{ background: NIGHT }}>
-      <ThreeCanvas width={width} height={height} shadows="soft" flat gl={{ antialias: false, stencil: false }} camera={{ fov: 38, near: 0.1, far: 200 }}>
-        <Scene f={frame} glow={glow} />
-      </ThreeCanvas>
-      {/* night: the corners fall away into blue */}
-      <AbsoluteFill style={{ display: in3d ? "block" : "none", background: "radial-gradient(ellipse 75% 60% at 50% 48%, rgba(16,21,47,0) 55%, rgba(16,21,47,0.5) 100%)" }} />
-      <Glow f={frame} g={glow} />
-      <Hook f={frame} />
-      <Apk f={frame} />
-      <Threat f={frame} />
-      <Steps f={frame} />
-      <Block f={frame} />
-      <Beat f={frame} />
-      <div style={{ display: in3d ? "block" : "none", position: "absolute", top: 70, left: 50, fontFamily, fontWeight: 700, fontSize: 36, color: "#fff", background: "rgba(47,122,100,0.92)", padding: "10px 24px", borderRadius: 18 }}>
-        Kos Bu Endang · Bagian 8
-      </div>
-      <NameCard f={frame} />
-      <Subtitle f={frame} />
-      <EndCard f={frame} />
+    <AbsoluteFill style={{ background: "#10152f" }}>
+      <AbsoluteFill style={{ filter: s.bw ? "grayscale(1) contrast(1.1)" : undefined }}>
+        <ThreeCanvas width={width} height={height} shadows="soft" flat gl={{ antialias: false, stencil: false }} camera={{ fov: 38, near: 0.1, far: 200 }}>
+          <Scene f={frame} />
+        </ThreeCanvas>
+      </AbsoluteFill>
+      {in3d && L.vig && <AbsoluteFill style={{ background: `radial-gradient(ellipse 75% 60% at 50% 48%, rgba(${L.vig.replace(/,[^,]+$/, "")},0) 55%, rgba(${L.vig}) 100%)` }} />}
+      {s.look === "kamar" && <AbsoluteFill style={{ background: "#070814", opacity: 0.5 * lightsOut(frame) }} />}
+      <Overlays f={frame} />
 
       {voice.lines.filter((l) => l.file).map((l) => (
         <Sequence key={l.id} from={l.start} durationInFrames={l.end - l.start + 20}>
@@ -706,19 +628,16 @@ export const KosEp8: React.FC = () => {
           <Audio src={sfx(name)} volume={v} />
         </Sequence>
       ))}
-      {/* beds: crickets all night; music until Apri barges in, a low drone while the danger is explained, music again once the number is blocked */}
-      <Sequence from={0} durationInFrames={END_CARD}>
-        <Audio src={sfx("jangkrik")} loop volume={vol(0.28, END_CARD, 10, 10)} />
-      </Sequence>
-      <Sequence from={0} durationInFrames={ARRIVE + 2}>
-        <Audio src={sfx("bgm")} volume={vol(0.13, ARRIVE + 2, 8, 2)} />
-      </Sequence>
-      <Sequence from={APK} durationInFrames={STEPS - APK}>
-        <Audio src={sfx("tegang")} volume={vol(0.3, STEPS - APK, 20, 20)} />
-      </Sequence>
-      <Sequence from={BLOCK + 12} durationInFrames={END_CARD - BLOCK - 12}>
-        <Audio src={sfx("bgm")} volume={vol(0.13, END_CARD - BLOCK - 12, 12, 6)} />
-      </Sequence>
+      {BEDS.map((b) => (
+        <Sequence key={b.from} from={b.from} durationInFrames={b.to - b.from}>
+          <Audio src={sfx(b.name)} loop volume={vol(b.name === "burung" ? 0.26 : 0.24, b.to - b.from, 8, 8)} />
+        </Sequence>
+      ))}
+      {MUSIC.map(([from, to, name, v]) => (
+        <Sequence key={from} from={from} durationInFrames={to - from}>
+          <Audio src={sfx(name)} loop volume={vol(v, to - from, 15, 15)} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };
