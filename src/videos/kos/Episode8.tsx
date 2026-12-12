@@ -595,9 +595,11 @@ const BEDS = (() => {
   });
   return out;
 })();
-// music stays low on purpose: a trending sound can be laid over the upload without the two fighting
+// Music stays low on purpose: a trending sound can be laid over the upload without the two fighting.
+// The accusation gets the drone, not the cheerful loop; the three-day montage has no music at all. The cheerful loop only
+// comes in once the truth is out (Adit's "RALAT!").
 const MUSIC: [number, number, string, number][] = [
-  [0, K.SEPI, "bgm", 0.09], [K.HARI, K.SALDO, "bgm", 0.09], [K.TENGAH, K.MALAM4, "tegang", 0.26], [K.SETELAN, K.NOLEH, "tegang", 0.22], [K.RALAT, K.END, "bgm", 0.1],
+  [0, K.SEPI, "tegang", 0.2], [K.TENGAH, K.MALAM4, "tegang", 0.26], [K.SETELAN, K.NOLEH, "tegang", 0.22], [K.RALAT, K.END, "bgm", 0.1],
 ];
 
 export const KosEp8: React.FC = () => {
