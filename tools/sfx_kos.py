@@ -423,6 +423,87 @@ def petir(d=2.6):
     return crack + rumble
 
 
+def _loop(out, total):
+    """fold whatever rings past the end back onto the start, so the bed loops without a click"""
+    n = int(total * SR)
+    head, tail = out[:n].copy(), out[n:]
+    head[: len(tail)] += tail[:n]
+    return head
+
+
+def misteri(bars=8):
+    """Ep 9, the mystery: tip-toe pizzicato in D minor, a woodblock on the off-beats, one marimba question every two bars"""
+    beat = 60 / 100
+    total = bars * 4 * beat
+    out = np.zeros(int(total * SR) + 2 * SR)
+    roots = [38, 38, 34, 33, 38, 41, 34, 33]                 # D D Bb A | D F Bb A
+    walk = [(0, 0), (1, 7), (1.5, 12), (2, 7), (3, 3), (3.5, 5)]
+    ask = [[74, 77, 76, None], [74, 72, 69, None], [77, 76, 74, 73], [74, None, None, None]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        for at, iv in walk:
+            n = pluck(hz(roots[b] + 12 + iv), 0.3, 0.1)
+            n = lowpass(n, 0.25) * np.exp(-9 * t_(0.3)[: len(n)])
+            place(out, n * 0.9, t0 + at * beat)
+        for at in (0.5, 2.5):                                  # woodblock
+            tt = t_(0.06)
+            place(out, np.sin(2 * np.pi * 1250 * tt) * np.exp(-70 * tt) * 0.16, t0 + at * beat)
+        if b % 2 == 1:
+            for i, m in enumerate(ask[(b // 2) % 4]):
+                if m is not None:
+                    place(out, bell(hz(m), 0.5, 9.0) * 0.2, t0 + (2 + i * 0.5) * beat)
+    return _loop(out, total)
+
+
+def sedih(bars=4):
+    """Ep 9, Dina goes quiet: a slow pad in A minor and a few falling notes. Nothing rhythmic"""
+    beat = 60 / 66
+    total = bars * 4 * beat
+    out = np.zeros(int(total * SR) + 3 * SR)
+    prog = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]]      # Am F C G
+    fall = [[76, None, 72, None], [72, None, 69, None], [67, None, 64, 67], [71, None, 74, None]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        d = 4 * beat + 1.2
+        tt = t_(d)
+        e = np.minimum(1, tt / 1.1) * np.minimum(1, (d - tt) / 1.2)
+        pad = sum(np.sin(2 * np.pi * hz(m) * tt + 0.4 * np.sin(2 * np.pi * 0.25 * tt)) for m in prog[b % 4])
+        pad += 0.5 * np.sin(2 * np.pi * hz(prog[b % 4][0] - 12) * tt)
+        place(out, pad * e * 0.13, t0)
+        for i, m in enumerate(fall[b % 4]):
+            if m is not None:
+                place(out, bell(hz(m), 2.4, 1.8) * 0.2, t0 + i * beat + 0.05)
+    return _loop(out, total)
+
+
+def menang(bars=8):
+    """Ep 9, the truth is out: a bright strum in C with claps on two and four and a tune that climbs"""
+    beat = 60 / 120
+    total = bars * 4 * beat
+    out = np.zeros(int(total * SR) + 2 * SR)
+    chords = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]]     # C G Am F
+    tune = [[72, 76, 79, 76, 84, None, 79, None], [74, 79, 83, 79, 86, None, 83, None],
+            [72, 76, 81, 76, 84, None, 81, 84], [72, 77, 81, 84, 88, None, 86, None]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        ch = chords[b % 4]
+        for q in range(8):                                     # strum on every eighth, louder on the beat
+            for i, m in enumerate(ch):
+                place(out, pluck(hz(m + 12), 0.5, 0.5) * (0.2 if q % 2 == 0 else 0.1), t0 + q * beat / 2 + i * 0.01)
+        for q in range(4):                                     # bouncing bass
+            tt = t_(beat * 0.9)
+            place(out, np.sin(2 * np.pi * hz(ch[0] - 24 + (12 if q % 2 else 0)) * tt) * np.exp(-5 * tt) * 0.34, t0 + q * beat)
+        for q in (1, 3):                                       # claps
+            for dt in (0, 0.012, 0.026):
+                n = rng.normal(0, 1, int(0.07 * SR)) * np.exp(-np.linspace(0, 9, int(0.07 * SR)))
+                place(out, n * 0.11, t0 + q * beat + dt)
+        if b >= 0:
+            for i, m in enumerate(tune[b % 4]):
+                if m is not None:
+                    place(out, bell(hz(m), 0.6, 6.0) * 0.14, t0 + i * beat / 2)
+    return _loop(out, total)
+
+
 if __name__ == "__main__":
     import sys
     only = set(sys.argv[1:])
@@ -431,6 +512,7 @@ if __name__ == "__main__":
         ("thud", thud), ("pop", pop), ("poof", poof), ("whoosh", whoosh), ("ding", ding), ("srooot", srooot), ("sting", sting), ("tektek", tektek), ("mobil", mobil),
         ("tetot", tetot), ("womp", womp), ("boing", boing), ("kaching", kaching), ("notif", notif), ("riser", riser), ("dug", dug), ("tit", tit), ("petir", petir)]]
     ALL += [("jangkrik", jangkrik, 0.5), ("burung", burung, 0.5), ("tegang", tegang, 0.8), ("hujan", hujan, 0.5)]
+    ALL += [("misteri", misteri, 0.8), ("sedih", sedih, 0.8), ("menang", menang, 0.8)]   # Ep 9: one bed per act
     for name, fn, gain in ALL:
         if not only or name in only:
             write(name, fn(), gain)
