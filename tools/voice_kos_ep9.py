@@ -22,7 +22,9 @@ v.VOICES["narasi"] = v.VOICES["apri"]
 v.WHO_SPEED["narasi"] = 1.0
 v.TAIL_S = 3.2         # kartu akhir tips dua detik
 v.LINE_SPEED = {}
-v.LINE_GAIN = {}
+# Baris narasi yang dibisikkan keluar 4-7 dB lebih pelan dari baris lain (diukur dari campuran akhir, 13 Des 2026).
+# Dikeraskan di pengolahan lokal (tanpa panggilan API), masih sedikit di bawah baris biasa supaya tetap terasa pelan.
+v.LINE_GAIN = {"k07": 3.0, "k10": 1.5, "k12": 4.5, "k14": 7.0, "k15": 1.0, "k27": 2.0, "k28": 2.5, "k29": 1.0}
 # kata Inggris dan singkatan dieja cara Indonesia supaya tidak dibaca huruf per huruf; subtitle dikembalikan
 v.SUB_FIX = {"kris.": "QRIS.", "kris,": "QRIS,", "sken": "scan", "laif.": "live.", "Gais...": "Guys..."}
 
