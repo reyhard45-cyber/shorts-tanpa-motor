@@ -18,6 +18,7 @@ import {KOS_EP7_FRAMES, KosEp7} from './videos/kos/Episode7';
 import {KOS_EP8_FRAMES, KosEp8} from './videos/kos/Episode8';
 import {KOS_EP9_FRAMES, KosEp9} from './videos/kos/Episode9';
 import {KOS_EP10_FRAMES, KosEp10} from './videos/kos/Episode10';
+import {KOS_EP11_FRAMES, KosEp11} from './videos/kos/Episode11';
 import {WargaAvatar} from './videos/warga/Avatar';
 import {DEMO_FRAMES, WargaDemo, WargaFaces, WargaLineup, WargaTurn} from './videos/warga/Sheets';
 
@@ -46,6 +47,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="KosEp8" component={KosEp8} durationInFrames={KOS_EP8_FRAMES} fps={30} width={1080} height={1920} />
       <Composition id="KosEp9" component={KosEp9} durationInFrames={KOS_EP9_FRAMES} fps={30} width={1080} height={1920} />
       <Composition id="KosEp10" component={KosEp10} durationInFrames={KOS_EP10_FRAMES} fps={30} width={1080} height={1920} />
+      <Composition id="KosEp11" component={KosEp11} durationInFrames={KOS_EP11_FRAMES} fps={30} width={1080} height={1920} />
       <Composition id="KosBoard" component={KosBoard} durationInFrames={6} fps={30} width={1080} height={1920} />
       {/* Jarak Satu Meter: karakter anime 3D (desain) */}
       <Composition id="JarakDesign" component={JarakDesign} durationInFrames={30} fps={30} width={1920} height={1080} />

@@ -204,7 +204,7 @@ const skorTex = (state: number) => signTex(`ep9-skor-${state}`, 768, 768, (g, s)
 
 // ---------- a stall ----------
 type StallOpt = { key: string; name: string; item: string; price: string; cloth: string; ink: string; awn: [string, string] };
-const buildStall = (o: StallOpt) => {
+export const buildStall = (o: StallOpt) => {
   const g = new THREE.Group();
   const wood = toon("#b98352"), leg = toon("#7a5230"), bamboo = toon("#d9b56a");
   g.add(mesh(rbox(2.3, 0.07, 0.85, 0.02), wood, 0, 0.82, 0));

@@ -30,9 +30,9 @@ export const boardTex = (state: number) => signTex(`ep10-papan-${state}`, 512, 5
   }
 });
 
-export function buildKoper() {
+export function buildKoper(color = "#7cc3b0", trim = "#3c6f63") {
   const g = new THREE.Group();
-  const shell = toon("#7cc3b0"), dark = toon("#3c6f63"), metal = toon("#c9ccd1");
+  const shell = toon(color), dark = toon(trim), metal = toon("#c9ccd1");
   g.add(mesh(rbox(0.55, 0.72, 0.3, 0.07), shell, 0, 0.42, 0));
   for (const x of [-0.14, 0.14]) g.add(mesh(rbox(0.04, 0.7, 0.32, 0.015), dark, x, 0.42, 0));
   g.add(mesh(rbox(0.2, 0.05, 0.06, 0.02), dark, 0, 0.8, 0));
@@ -42,8 +42,8 @@ export function buildKoper() {
   return g;
 }
 
-/** Apri's room, seen from above: the mattress, a rolled poster, clothes going into the open suitcase */
-export function buildRoom() {
+/** Apri's room: the mattress, and (while he packs, Ep 10) a rolled poster and clothes going into the open suitcase */
+export function buildRoom(packing = true) {
   const g = new THREE.Group(); g.position.set(...ROOM);
   const floor = mesh(new THREE.BoxGeometry(5.4, 0.1, 6.4), toon("#c79a6b"), 0, -0.05, 0); floor.receiveShadow = true; g.add(floor);
   g.add(mesh(new THREE.BoxGeometry(5.4, 3, 0.2), toon("#e9dcc8"), 0, 1.5, -3.0));
@@ -53,12 +53,12 @@ export function buildRoom() {
   const open = new THREE.Group(); open.position.set(1.0, 0, 0.3); open.rotation.y = -0.25;
   for (const x of [-0.39, 0.39]) open.add(mesh(rbox(0.74, 0.16, 0.56, 0.05), toon("#7cc3b0"), x, 0.08, 0));
   ["#f08a3c", "#5b8fd6", "#fffdf6", "#e0667c"].forEach((c, i) => open.add(mesh(rbox(0.3, 0.07, 0.24, 0.03), toon(c), -0.52 + (i % 2) * 0.3, 0.18, -0.13 + Math.floor(i / 2) * 0.27)));
-  g.add(open);
+  if (packing) g.add(open);
   // the rolled poster and the empty glass
-  const roll = mesh(cyl(0.06, 0.06, 0.9, 12), toon("#fffdf6"), 0.3, 0.06, 1.5); roll.rotation.z = Math.PI / 2; roll.rotation.y = 0.4; g.add(roll);
+  const roll = mesh(cyl(0.06, 0.06, 0.9, 12), toon("#fffdf6"), 0.3, 0.06, 1.5); roll.rotation.z = Math.PI / 2; roll.rotation.y = 0.4; if (packing) g.add(roll);
   g.add(mesh(rbox(1.3, 0.02, 0.9, 0.01), toon("#e57aa0"), -1.2, 0.01, 1.8));
   // a pale rectangle on the wall where the poster was
-  g.add(mesh(new THREE.BoxGeometry(1.1, 1.4, 0.02), toon("#f5ecdc"), 0.9, 1.7, -2.89));
+  g.add(mesh(new THREE.BoxGeometry(1.1, 1.4, 0.02), toon(packing ? "#f5ecdc" : "#5a86b8"), 0.9, 1.7, -2.89));
   return g;
 }
 
