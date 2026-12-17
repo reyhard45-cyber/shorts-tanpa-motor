@@ -22,7 +22,10 @@ v.VOICES["narasi"] = v.VOICES["apri"]
 v.WHO_SPEED["narasi"] = 1.0
 v.TAIL_S = 3.2         # kartu akhir tips dua detik
 v.LINE_SPEED = {}
-v.LINE_GAIN = {}       # diisi sesudah campuran akhir diukur (di Ep 9 baris narasi yang dibisikkan keluar terlalu pelan)
+# Baris yang keluar 3-9 dB lebih pelan dari baris lain (diukur dari campuran akhir, 17 Des 2026). Dikeraskan di
+# pengolahan lokal, tanpa panggilan API; "Maaf, Za." (l25) sengaja tetap sedikit lebih pelan.
+v.LINE_GAIN = {"l05": 2.5, "l06": 5.0, "l10": 2.5, "l12": 1.5, "l14": 2.0, "l15": 2.0, "l17": 5.5, "l23": 5.5, "l25": 4.0,
+               "l29": 2.0, "l30": 2.5, "l31": 2.5, "l33": 2.0}
 # kata Inggris dieja cara Indonesia supaya tidak dibaca huruf per huruf; subtitle dikembalikan
 v.SUB_FIX = {"laif.": "live.", "Gais...": "Guys..."}
 
