@@ -23,7 +23,7 @@ v.PREVIEW = v.ROOT / "out" / "kos" / "dialog_preview_ep11.mp3"
 v.pakai_pemeran_indo()
 v.VOICES["narasi"] = v.VOICES["apri"]
 v.WHO_SPEED["narasi"] = 1.0
-v.TAIL_S = 3.2         # kartu akhir tips dua detik
+v.TAIL_S = 4.4         # kartu akhir tips dua detik, lalu "SEASON 1 SELESAI"
 v.LINE_SPEED = {}
 # Diukur dari campuran akhir (17 Des 2026): baris yang dibisikkan keluar 3-8 dB lebih pelan dari baris lain, dan suara
 # telepon pegawai 5 dB lebih keras. Diseimbangkan di pengolahan lokal, tanpa panggilan API.

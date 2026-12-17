@@ -454,6 +454,11 @@ const EndCard: FC = ({ f }) => {
       <div style={{ position: "absolute", top: 930, left: 90, right: 90, background: GREEN, borderRadius: 40, padding: "22px 30px 26px", textAlign: "center", transform: `scale(${second})`, opacity: clamp01(second) }}>
         <div style={{ fontWeight: 700, fontSize: 52, lineHeight: 1.25, color: "#fff" }}>Cek ke nomor atau akun resmi<br />perusahaannya.</div>
       </div>
+      {/* the last episode says so (user, 17 Des 2026) */}
+      <div style={{ position: "absolute", top: 1290, left: 0, right: 0, textAlign: "center", opacity: fadeIn(f, K.END + 36, 10), transform: `scale(${interpolate(k, [36, 44, 48], [0.9, 1.04, 1], CL)})` }}>
+        <div style={{ fontWeight: 600, fontSize: 44, color: "#aab0c8" }}>Kos Bu Endang</div>
+        <div style={{ fontWeight: 700, fontSize: 92, lineHeight: 1.1, color: "#fff", letterSpacing: 2 }}>SEASON 1 SELESAI</div>
+      </div>
     </AbsoluteFill>
   );
 };
