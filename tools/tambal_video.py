@@ -12,6 +12,7 @@ render asli, jangan dari hasil tambalan. ffmpeg bawaan Remotion tidak punya rawv
 warna frame lama dan frame tambalan lewat jalur ini terukur di bawah 1 tingkat per kanal.
 """
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -47,11 +48,14 @@ def main(lama, folder, total, audio, hasil):
                               "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(FPS),
                               "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(hasil)], stdin=subprocess.PIPE)
     sumber = jpeg_dari(baca.stdout)
+    # Remotion menamai gambar dengan nol di depan menurut frame terakhir rentangnya ("element-007.jpeg" untuk rentang
+    # 0-194), jadi nomor frame dibaca dari namanya, bukan ditebak
+    tambalan = {int(re.search(r"(\d+)\.jpe?g$", f.name).group(1)): f for f in folder.iterdir() if re.search(r"(\d+)\.jpe?g$", f.name)}
     ganti = asli = 0
     for n in range(total):
         lama_frame = next(sumber, None)
-        f = folder / f"element-{n}.jpeg"
-        if f.exists():
+        f = tambalan.get(n)
+        if f is not None:
             tulis.stdin.write(f.read_bytes()); ganti += 1
         else:
             assert lama_frame is not None, f"frame {n}: tidak ada di video lama dan tidak ada gambar penggantinya"
@@ -59,7 +63,8 @@ def main(lama, folder, total, audio, hasil):
         if n % 500 == 0:
             print(f"frame {n}/{total}", flush=True)
     tulis.stdin.close(); tulis.wait(); baca.kill()
-    print(f"selesai: {hasil} ({total} frame: {asli} dari video lama, {ganti} diganti)")
+    print(f"selesai: {hasil} ({total} frame: {asli} dari video lama, {ganti} diganti dari {len(tambalan)} gambar tambalan)")
+    assert ganti == len([n for n in tambalan if n < total]), "ada gambar tambalan yang tidak terpakai"
 
 
 if __name__ == "__main__":
