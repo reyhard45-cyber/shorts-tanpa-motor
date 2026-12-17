@@ -59,7 +59,7 @@ v.LINES = [
     ("l22", "adit", 0.40, "[shouting] RALAT! BANG APRI NGGAK DIUSIR! DIBAYARIN!"),
     # Babak 5: balasan
     ("l23", "narasi", 0.80, "[ashamed, quiet] Minggu lalu aku yang dituduh. Sekarang aku yang nuduh. Ternyata dua-duanya nggak enak."),
-    ("l24", "endang", 0.50, "[cold, three beats] Apri. Maaf. Satu kata."),
+    ("l24", "endang", 0.50, "[cold, three beats] Apri. Minta maaf. Sekarang."),   # 17 Des 2026: user menilai "Apri. Maaf. Satu kata." janggal
     ("l25", "apri", 1.30, "[small, ashamed] Maaf, Za."),
     ("l26", "apri", 0.50, "[defensive, proud] Tapi kenapa nggak bilang, sih? Aku bukan pengemis."),
     ("l27", "reza", 0.40, "[sincere, simple] Aku cuma nggak mau kamu diusir. Kata Dina, kamu orang baik."),

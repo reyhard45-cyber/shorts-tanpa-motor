@@ -93,7 +93,7 @@ const PERNAH_CAM: Cam = { pos: [1.5, 1.9, 4.8], look: [2.15, 1.8, -2.2], fov: 32
 const SIDE_CAM = two(SIDE_A, SIDE_B, 9.0);
 const TERRACE = around([0, 0, -2.9], 0.12, 9.2, 1.9, 1.35, 32);
 const ROOM_CAM: Cam = { pos: [ROOM[0] + 0.3, 2.3, 7.6], look: [ROOM[0] + 0.3, 1.0, 0], fov: 34 };
-const ROOM_NEAR: Cam = { pos: [ROOM[0] + 1.0, 3.0, 3.6], look: [ROOM[0] + 0.95, 0.3, 0.3], fov: 32 };
+const ROOM_NEAR: Cam = { pos: [ROOM[0] + 0.6, 2.3, 5.0], look: [ROOM[0] + 0.45, 0.85, 0.3], fov: 32 };
 const KOPER_CAM = around([KOPER_AT[0] + 0.5, 0, KOPER_AT[2]], 0.15, 7.2, 1.5, 1.0, 32);
 
 const P = (pos: V3, turn: number, expr: Expr, pose: Pose = {}, extra: Partial<Act> = {}): Act => ({ pos, turn, expr, pose, ...extra });
@@ -110,11 +110,11 @@ const SHOTS: Shot[] = [
   // the hook: readable with the sound off
   { from: 0, look: "pagi", a: HOOK, b: push(HOOK, 0.97),
     cast: (f) => ({
-      apri: P(A2, 0.65, "kaget", { armL: GIVE, headTurn: 0.2, leanFwd: 0.04 }, { blink: 0 }),
+      apri: P(A2, 0.65, "melotot", { armL: GIVE, headTurn: 0.2, leanFwd: 0.04 }, { blink: 0 }),
       endang: P(E2, -0.65, "senyum", { armR: { ...STOP, swing: 1.4 + bump(f, 6, 26) * 0.1 }, headTurn: -0.2, headTilt: 0.05 }, { noProp: true, blink: 0 }),
     }), props: () => ({ apri: "uang", endang: "tas" }) },
   { from: K.APRI2, look: "pagi", a: cu(A2, 0.12, 5.4, 0.25), b: cu(A2, 0.12, 5.15, 0.25),
-    cast: () => ({ apri: P(A2, 0.1, "kaget", { armL: HOLD }) }), props: () => ({ apri: "uang" }) },
+    cast: (f) => ({ apri: P(A2, 0.1, f < K.APRI2 + 44 ? "kaget" : "cengo", { armL: HOLD }) }), props: () => ({ apri: "uang" }) },
   { from: K.NOLAK, look: "pagi", a: cu(E2, -0.12, 5.5, 0.1), b: cu(E2, -0.12, 5.25, 0.1),
     cast: (f) => ({ endang: P(E2, -0.1, "senyum", { armR: STOP, headTurn: 0.25 * Math.sin((f - K.NOLAK) * 0.16) }, { noProp: true }) }), props: () => ({ endang: "tas" }) },
   { from: K.KATANYA, look: "pagi", a: HAND, b: push(HAND, 0.93),
@@ -156,10 +156,10 @@ const SHOTS: Shot[] = [
   { from: K.BERES, look: "kamar", a: ROOM_CAM, b: push(ROOM_CAM, 0.96),
     cast: (f, d) => ({ apri: P([ROOM[0] - 0.1, 0, 0.5], 0.75, "sedih", { leanFwd: 0.22 + 0.1 * Math.sin(d * 0.08), armL: { swing: 0.9, raise: 0.1, bend: 0.6 }, armR: { swing: 0.8, raise: 0, bend: 0.8 }, headNod: 0.2 }, { noProp: true }) }) },
   { from: K.KOPER, look: "kamar", a: ROOM_NEAR, b: push(ROOM_NEAR, 0.94),
-    cast: () => ({ apri: P([ROOM[0] - 0.1, 0, 0.5], 0.75, "sedih", { leanFwd: 0.3, armL: { swing: 0.9, raise: 0.1, bend: 0.6 }, armR: { swing: 0.8, raise: 0, bend: 0.8 }, headNod: 0.28 }, { noProp: true }) }) },
-  { from: K.ADIT9, look: "pagi", a: GATE_CAM, cast: aditGate("kaget"), props: () => ({ gate: true }) },
+    cast: () => ({ apri: P([ROOM[0] - 0.1, 0, 0.5], 0.75, "mewek", { leanFwd: 0.3, armL: { swing: 0.9, raise: 0.1, bend: 0.6 }, armR: { swing: 0.8, raise: 0, bend: 0.8 }, headNod: 0.28 }, { noProp: true }) }) },
+  { from: K.ADIT9, look: "pagi", a: GATE_CAM, cast: aditGate("melotot"), props: () => ({ gate: true }) },
   { from: K.SEBAR, look: "pagi", a: cu([2.2, 0, 1.2], 0.2, 5.6, 0.1, -0.35), b: cu([2.2, 0, 1.2], 0.2, 5.3, 0.1, -0.35),
-    cast: (f, d) => ({ adit: P([2.2, Math.abs(Math.sin(d * 0.3)) * 0.1, 1.2], 0.2, "ketawa", { armL: { swing: 1.2, raise: 0.25, bend: 1.9 }, armR: { swing: 0.5, raise: 1.7, bend: 0.3 } }) }) },
+    cast: (f, d) => ({ adit: P([2.2, Math.abs(Math.sin(d * 0.3)) * 0.1, 1.2], 0.2, "ngakak", { armL: { swing: 1.2, raise: 0.25, bend: 1.9 }, armR: { swing: 0.5, raise: 1.7, bend: 0.3 } }) }) },
   { from: K.LIVE, look: "pagi", wob: true, a: TWO_WIDE, b: push(TWO_WIDE, 0.97),
     cast: () => ({ apri: P([-0.6, 0, -0.9], 0.1, "sedih", { headNod: 0.22 }) }), props: () => ({ koper: koperUp }) },
   { from: K.LIMA, look: "pagi", a: GROUP, b: push(GROUP, 0.965),
@@ -181,11 +181,11 @@ const SHOTS: Shot[] = [
   { from: K.NIH, look: "pagi", a: cu(A2, 0.3, 5.3, 0.15), b: cu(A2, 0.3, 5.05, 0.15),
     cast: () => ({ apri: P(A2, 0.45, "kesal", { armL: GIVE, headTurn: 0.15 }) }), props: () => ({ apri: "kunci" }) },
   { from: K.LHO, look: "pagi", a: cu(E2, -0.2, 5.7, 0.2, 0.2), b: cu(E2, -0.2, 5.45, 0.2, 0.2),
-    cast: (f) => ({ reza: P(E2, -0.3, "panik", { headTurn: 0.4 * Math.sin((f - K.LHO) * 0.1), leanFwd: -0.05 }) }) },
+    cast: (f) => ({ reza: P(E2, -0.3, f < K.LHO + 40 ? "melotot" : "panik", { headTurn: 0.4 * Math.sin((f - K.LHO) * 0.1), leanFwd: -0.05 }) }) },
   { from: K.ADUH, look: "pagi", a: TWO, b: push(TWO, 0.965),
     cast: () => ({ apri: P(A2, 0.6, "kesal", { armL: GIVE, headTurn: 0.25 }), reza: P(E2, -0.6, "panik", { armL: { swing: 0.9, raise: 0.1, bend: 1.9 }, headTurn: -0.2, headNod: 0.14 }) }), props: () => ({ apri: "kunci" }) },
-  { from: K.NYANGKAL, look: "pagi", wob: true, a: cu(E2, -0.25, 5.0, 0.3, 0.2), b: cu(E2, -0.25, 4.6, 0.3, 0.2),
-    cast: (f) => ({ reza: P(E2, -0.3, "panik", { headTurn: 0.25 * Math.sin(f * 0.07), headNod: 0.12 }) }) },
+  { from: K.NYANGKAL, look: "pagi", wob: true, a: cu(E2, -0.25, 5.6, -0.12, 0.2), b: cu(E2, -0.25, 5.3, -0.12, 0.2),
+    cast: (f) => ({ reza: P(E2, -0.3, "pusing", { headTurn: 0.25 * Math.sin(f * 0.07), headNod: 0.12 }) }) },
   { from: K.CUKUP, look: "pagi", a: cu(A2, 0.2, 5.4, 0.2), b: cu(A2, 0.2, 5.1, 0.2),
     cast: () => ({ apri: P(A2, 0.35, "kesal", { headNod: 0.08 }) }) },
   { from: K.DOANG, look: "pagi", a: TWO, b: push(TWO, 0.965),
@@ -203,7 +203,7 @@ const SHOTS: Shot[] = [
   { from: K.PULANG, look: "pagi", a: GATE_IN, b: push(GATE_IN, 0.965),
     cast: (f, d) => ({ endang: P([lerp(6.6, 4.4, ease(seg(d, 0, 40))), 0, 2.5], -Math.PI / 2 + 0.4, d < 30 ? "senyum" : "kaget", {}, d < 40 ? { walk: d / 8 } : {}) }), props: () => ({ endang: "tas", gate: true }) },
   { from: K.KOPER16, look: "pagi", a: KOPER_CAM, b: push(KOPER_CAM, 0.95),
-    cast: () => ({ endang: P([-0.55, 0, -0.8], -0.7, "kaget", { armR: POINT, headNod: 0.2, headTurn: -0.2 }) }), props: () => ({ koper: koperUp, endang: "tas" }) },
+    cast: () => ({ endang: P([-0.55, 0, -0.8], -0.7, "melotot", { armR: POINT, headNod: 0.2, headTurn: -0.2 }) }), props: () => ({ koper: koperUp, endang: "tas" }) },
   { from: K.KAN, look: "pagi", a: TWO, b: push(TWO, 0.965),
     cast: (f, d) => ({ apri: P(A2, 0.5, "kesal", { armL: mixArm(DOWN, SIDE, ease(seg(d, 4, 18))), headTurn: 0.25 }), endang: P(E2, -0.6, "kaget", { headTurn: -0.25 }) }), props: () => ({ endang: "tas" }) },
   { from: K.IYA, look: "pagi", a: cu(E2, -0.12, 5.5, 0.1), b: cu(E2, -0.12, 5.2, 0.1),
@@ -212,7 +212,7 @@ const SHOTS: Shot[] = [
     cast: (f, d) => ({ apri: P(A2, 0.6, "kaget", { headTurn: 0.25, leanFwd: -0.1 * ease(seg(d, 2, 14)) }), endang: P(E2, -0.6, "kesal", { armL: mixArm(HOLD, SHOVE, ease(seg(d, 0, 12))), headTurn: -0.25, leanFwd: 0.08 }) }), props: () => ({ endang: "buku" }) },
   // (K.KUITANSI .. K.TANYA: the receipt, full screen)
   { from: K.TANYA, look: "pagi", a: cu(A2, 0.12, 5.4, 0.25), b: cu(A2, 0.12, 5.1, 0.25),
-    cast: (f) => ({ apri: P(A2, 0.1, "panik", { headNod: 0.2 * ease(seg(f, K.TANYA + 8, K.TANYA + 40)), squash: 0.04 * ease(seg(f, K.TANYA + 8, K.TANYA + 40)) }) }) },
+    cast: (f) => ({ apri: P(A2, 0.1, "kosong", { headNod: 0.1 * ease(seg(f, K.TANYA + 8, K.TANYA + 40)), squash: 0.04 * ease(seg(f, K.TANYA + 8, K.TANYA + 40)) }) }) },
   { from: K.BISA, look: "pagi", a: BOARD_CAM, b: push(BOARD_CAM, 0.965),
     cast: (f) => ({ endang: P(EB, 0.85, "senyum", { armL: { ...BOARD, swing: 1.75 + bump(f, K.BISA + 28, 16) * 0.25 }, headNod: -0.12, headTurn: 0.3 }) }),
     props: (f) => ({ board: f < K.BISA + 34 ? 0 : 1, boardPop: K.BISA + 34 }) },
@@ -220,7 +220,7 @@ const SHOTS: Shot[] = [
     props: (f) => ({ board: f < K.STEMPEL + 12 ? 1 : 2, boardPop: K.STEMPEL + 12 }) },
   { from: K.NOLEH, look: "pagi", a: GROUP, b: push(GROUP, 0.97),
     cast: () => ({
-      apri: P(AG, 0, "panik", { headNod: 0.16 }),
+      apri: P(AG, 0, "malu", { headNod: 0.16 }),
       reza: P(IG, 0.4, "senyum", { headTurn: 0.25 }),
       endang: P(EG, -0.45, "kesal", { headTurn: -0.25, armR: REST }),
       adit: P(KG, 0.9, "kaget", { headTurn: -0.5, armL: SIDE }),
@@ -229,8 +229,8 @@ const SHOTS: Shot[] = [
   { from: K.GUYS, look: "pagi", a: cu([-0.2, 0, 2.6], 0.15, 5.4, 0.1), b: cu([-0.2, 0, 2.6], 0.15, 5.15, 0.1),
     cast: (f) => ({ isti: P([-0.2, 0, 2.6], 0.15, f < K.GANTI - 10 ? "kaget" : "senyum", { armR: mixArm(FILM, { swing: 0.7, raise: 0.05, bend: 1.5 }, ease(seg(f, S("l21"), S("l21") + 18))), headNod: 0.12 }) }) },
   { from: K.GANTI, look: "pagi", wob: true, a: cu(A2, 0.1, 5.8, -0.12), b: cu(A2, 0.1, 5.5, -0.12),
-    cast: (f) => ({ apri: P(A2, 0.1, "panik", { headNod: 0.2, headTurn: 0.2 * Math.sin(f * 0.07) }) }) },
-  { from: K.RALAT, look: "pagi", a: GATE_CAM, cast: aditGate("ketawa"), props: () => ({ gate: true }) },
+    cast: (f) => ({ apri: P(A2, 0.1, "malu", { headNod: 0.2, headTurn: 0.2 * Math.sin(f * 0.07) }) }) },
+  { from: K.RALAT, look: "pagi", a: GATE_CAM, cast: aditGate("ngakak"), props: () => ({ gate: true }) },
 
   // ===== Babak 5: the answer =====
   { from: K.KAKU, look: "pagi", a: TWO_WIDE, b: push(TWO_WIDE, 0.97),
@@ -240,11 +240,11 @@ const SHOTS: Shot[] = [
   { from: K.DUA, look: "pagi", a: cu(A2, 0.12, 5.4, 0.2), b: cu(A2, 0.12, 5.1, 0.2),
     cast: () => ({ apri: P(A2, 0.1, "sedih", { headNod: 0.22 }) }) },
   { from: K.CENTONG, look: "pagi", a: cu([1.9, 0, -0.4], -0.3, 5.4, 0.1), b: cu([1.9, 0, -0.4], -0.3, 5.15, 0.1),
-    cast: (f, d) => ({ endang: P([1.9, 0, -0.4], -0.5, "kesal", { armR: mixArm(REST, { swing: 1.35, raise: 0.1, bend: 0.2 }, ease(seg(d, 2, 16))), headTurn: -0.15, leanFwd: 0.05 }) }) },
+    cast: (f, d) => ({ endang: P([1.9, 0, -0.4], -0.5, f < W("l24", "Sekarang") - 4 ? "kesal" : "ngamuk", { armR: mixArm(REST, { swing: 1.35, raise: 0.1, bend: 0.2 }, ease(seg(d, 2, 16))), headTurn: -0.15, leanFwd: 0.05 }) }) },
   { from: K.MAAF, look: "pagi", a: TWO, b: push(TWO, 0.965),
     cast: (f) => {
       const bow = pulse(f, S("l25") - 10, E("l25") + 6, 12);
-      return { apri: P(A2, 0.6, "sedih", { headTurn: 0.25 * (1 - bow), headNod: 0.2 + 0.25 * bow, leanFwd: 0.28 * bow }), reza: P(E2, -0.6, "kaget", { headTurn: -0.25 }) };
+      return { apri: P(A2, 0.6, bow > 0.5 ? "mewek" : "sedih", { headTurn: 0.25 * (1 - bow), headNod: 0.2 + 0.12 * bow, leanFwd: 0.22 * bow }), reza: P(E2, -0.6, "kaget", { headTurn: -0.25 }) };
     } },
   { from: K.TAPI, look: "pagi", a: cu(A2, 0.25, 5.3, 0.15), b: cu(A2, 0.25, 5.05, 0.15),
     cast: (f) => ({ apri: P(A2, 0.4, f < W("l26", "Aku") - 4 ? "kesal" : "sedih", { headNod: -0.05, headTurn: 0.1 }) }) },
@@ -260,18 +260,18 @@ const SHOTS: Shot[] = [
   { from: K.SEPUPU, look: "pagi", a: cu([-0.25, 0, -1.5], 0.05, 5.4, 0.12), b: cu([-0.25, 0, -1.5], 0.05, 5.15, 0.12),
     cast: () => ({ dina: P([-0.25, 0, -1.5], 0.05, "senyum", { headTilt: 0.07 }) }) },
   { from: K.BEKU, look: "pagi", a: cu(A2, 0.12, 5.6, 0.2), b: cu(A2, 0.12, 5.0, 0.2),
-    cast: () => ({ apri: P(A2, 0.1, "kaget", {}, { blink: 0 }) }) },
+    cast: (f) => ({ apri: P(A2, 0.1, f < K.BEKU + 16 ? "kaget" : "kosong", {}, { blink: 0 }) }) },
   { from: K.SELAMA, look: "pagi", a: two([-0.1, 0, -1.4], [1.3, 0, -1.4], 9.2), b: push(two([-0.1, 0, -1.4], [1.3, 0, -1.4], 9.2), 0.965),
-    cast: (f) => ({ dina: P([-0.1, 0, -1.4], 0.15, "ketawa", { armR: WAVE(f / 30) }), reza: P([1.3, 0, -1.4], -0.15, "ketawa", { armL: WAVE(f / 30 + 1) }) }) },
+    cast: (f) => ({ dina: P([-0.1, 0, -1.4], 0.15, "ngakak", { armR: WAVE(f / 30) }), reza: P([1.3, 0, -1.4], -0.15, "ngakak", { armL: WAVE(f / 30 + 1) }) }) },
   { from: K.NIH30, look: "pagi", a: TWO, b: push(TWO, 0.965),
     cast: (f, d) => ({ apri: P(A2, 0.6, "netral", { headTurn: 0.25, armL: mixArm(HOLD, GIVE, ease(seg(d, 2, 18))) }), reza: P(E2, -0.6, "kaget", { headTurn: -0.25 }) }), props: () => ({ apri: "uang" }) },
   { from: K.SISA, look: "pagi", a: cu(A2, 0.25, 5.3, 0.15), b: cu(A2, 0.25, 5.05, 0.15),
     cast: () => ({ apri: P(A2, 0.4, "senyum", { armL: GIVE, headNod: 0.05 }) }), props: () => ({ apri: "uang" }) },
   { from: K.MANA, look: "pagi", a: TWO, b: push(TWO, 0.965),
-    cast: (f, d) => ({ apri: P(A2, 0.6, "malas", { headTurn: 0.25, armL: mixArm(DOWN, PALM, ease(seg(d, 4, 18))) }), reza: P(E2, -0.6, "kaget", { headTurn: -0.25, armL: HOLD }) }),
+    cast: (f, d) => ({ apri: P(A2, 0.6, "sinis", { headTurn: 0.25, armL: mixArm(DOWN, PALM, ease(seg(d, 4, 18))) }), reza: P(E2, -0.6, "kaget", { headTurn: -0.25, armL: HOLD }) }),
     props: () => ({ uang: [0.42, 1.2, -0.72] }) },
   { from: K.IBU, look: "pagi", a: cu([1.9, 0, -0.4], -0.3, 5.4, 0.1), b: cu([1.9, 0, -0.4], -0.3, 5.15, 0.1),
-    cast: (f, d) => ({ endang: P([1.9, 0, -0.4], -0.5, "licik", { armL: mixArm(HOLD, SHOVE, ease(seg(d, 8, 24))), headTilt: 0.06 }) }), props: () => ({ endang: "buku" }) },
+    cast: (f, d) => ({ endang: P([1.9, 0, -0.4], -0.5, f < W("l32", "Selembar") - 4 ? "licik" : "duit", { armL: mixArm(HOLD, SHOVE, ease(seg(d, 8, 24))), headTilt: 0.06 }) }), props: () => ({ endang: "buku" }) },
   { from: K.TULIS, look: "pagi", a: around([-0.05, 0, -0.6], 0.05, 9.0, 1.9, 1.15, 32), b: around([-0.05, 0, -0.6], 0.05, 8.5, 1.9, 1.15, 32),
     cast: (f) => ({ reza: P([0.75, 0, -0.75], -0.9, "senyum", { leanFwd: 0.3, armL: { swing: 0.9, raise: 0, bend: 0.7 + Math.sin(f * 0.5) * 0.08 }, headNod: 0.25 }, { noProp: true }), apri: P([-0.85, 0, -0.9], 0.8, "senyum", { headNod: 0.15, headTurn: 0.15 }) }),
     props: () => ({ koper: { pos: [0.05, 0, -0.35], rot: [0, 0.1, 0] }, board: 2 }) },
@@ -429,7 +429,7 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
     w.setPose(pose);
     w.root.position.set(...a.pos);
     w.handR.visible = !a.noProp && (who !== "reza" || kopi);
-    w.setFace(a.expr, talking(who, f), a.blink ?? (a.expr === "terpesona" || a.expr === "ketawa" ? 0 : blinkAt(f, i)));
+    w.setFace(a.expr, talking(who, f), a.blink ?? (a.expr === "terpesona" || a.expr === "ketawa" ? 0 : blinkAt(f, i)));   // the loud expressions ignore blinks (face.ts)
     if (who === "apri") { w.setTea(teaAt(f)); upright(held.uang, pose.armL); upright(held.kunci, pose.armL); }
     if (who === "endang") { upright(held.tas, pose.armL); upright(held.buku, pose.armL); }
     w.root.updateMatrixWorld(true);
@@ -462,7 +462,7 @@ const SFX: [number, string, number][] = [
   [K.KUITANSI, "whoosh", 0.25], [K.DARI, "pop", 0.3], [K.BERAPA, "pop", 0.3], [K.BUAT, "pop", 0.3], [K.KETIGA + 6, "thud", 0.45], [K.KETIGA + 8, "ding", 0.3], [K.TANYA + 4, "womp", 0.3],
   [K.BISA + 34, "scratch", 0.4], [K.STEMPEL + 12, "thud", 0.6], [K.STEMPEL + 14, "kaching", 0.35],
   [K.NOLEH, "whoosh", 0.3], [K.GANTI, "ding", 0.45], [K.RALAT, "whoosh", 0.3],
-  [K.CENTONG + 4, "whoosh", 0.25], [W("l24", "Maaf") - 2, "dug", 0.3], [W("l24", "Satu") - 2, "dug", 0.35], [K.TAPI, "pop", 0.2],
+  [K.CENTONG + 4, "whoosh", 0.25], [W("l24", "Minta") - 2, "dug", 0.3], [W("l24", "Sekarang") - 2, "dug", 0.35], [K.TAPI, "pop", 0.2],
   [K.DINA28 + 6, "chime", 0.3], [K.BEKU, "scratch", 0.4], [K.BEKU + 14, "splash", 0.35], [K.SELAMA, "boing", 0.3],
   [K.NIH30 + 8, "kaching", 0.35], [K.MANA + 10, "pop", 0.3], [K.IBU + 12, "creak", 0.3], [W("l32", "seribu") - 2, "kaching", 0.35],
   [K.TULIS + 6, "scratch", 0.2], [K.NUNGGAK, "whoosh", 0.2], [K.KALI, "whoosh", 0.25], [K.KALI + 16, "thud", 0.4], [K.KALI + 18, "ding", 0.35],

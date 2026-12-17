@@ -2,8 +2,11 @@
 // Features sit in the middle ~60% (the outer UV band wraps round the rounded edges).
 import * as THREE from "three";
 
-export type Expr = "netral" | "senyum" | "ketawa" | "kaget" | "sedih" | "kesal" | "malas" | "licik" | "panik" | "nangis" | "terpesona";
+export type Expr = "netral" | "senyum" | "ketawa" | "kaget" | "sedih" | "kesal" | "malas" | "licik" | "panik" | "nangis" | "terpesona"
+  // the loud ones (17 Des 2026, user: "ekspresi lucu gitu"): for one beat of a gag, not for whole scenes
+  | "melotot" | "kosong" | "pusing" | "duit" | "ngamuk" | "mewek" | "sinis" | "ngakak" | "malu" | "cengo";
 export const EXPRS: Expr[] = ["netral", "senyum", "ketawa", "kaget", "sedih", "kesal", "malas", "licik", "panik", "nangis"];
+export const EXPRS_LUCU: Expr[] = ["melotot", "kosong", "pusing", "duit", "ngamuk", "mewek", "sinis", "ngakak", "malu", "cengo"];
 
 export type FaceExtras = {
   bags?: boolean;      // kantong mata (begadang)
@@ -20,10 +23,13 @@ export type FaceSpec = { skin: string; brow: string; extras?: FaceExtras };
 const S = 512;
 const INK = "#2b1b17";
 
-type EyeKind = "open" | "happy" | "shut" | "half" | "wide" | "dot" | "sideways" | "heart";
-type MouthKind = "smile" | "flat" | "open" | "o" | "frown" | "smirk" | "wavy" | "grin" | "wail" | "talk";
+type EyeKind = "open" | "happy" | "shut" | "half" | "wide" | "dot" | "sideways" | "heart" | "huge" | "blank" | "spiral" | "coin" | "angry" | "watery" | "line" | "cross" | "tiny";
+type MouthKind = "smile" | "flat" | "open" | "o" | "frown" | "smirk" | "wavy" | "grin" | "wail" | "talk" | "gape" | "teeth" | "laugh" | "tiny" | "drool";
+/** marks drawn over the face: gloom = blue lines down the forehead, vein = the anger cross, pale = colour drained,
+ *  hatch = embarrassed scribble on the cheeks, joy = tears of laughter flying off */
+type Mark = "gloom" | "vein" | "pale" | "hatch" | "joy";
 
-const LOOK: Record<Expr, { eye: EyeKind; brow: number; browY: number; mouth: MouthKind; tears?: boolean; sweat?: boolean; blush?: number }> = {
+const LOOK: Record<Expr, { eye: EyeKind; brow: number; browY: number; mouth: MouthKind; tears?: boolean; sweat?: boolean; blush?: number; marks?: Mark[] }> = {
   //            brow: + = inner end raised (sad/worried), - = inner end lowered (angry)
   netral: { eye: "open", brow: 0, browY: 0, mouth: "flat" },
   senyum: { eye: "open", brow: 0.05, browY: 0.01, mouth: "smile", blush: 1.2 },
@@ -36,13 +42,23 @@ const LOOK: Record<Expr, { eye: EyeKind; brow: number; browY: number; mouth: Mou
   panik: { eye: "dot", brow: 0.5, browY: 0.05, mouth: "wavy", sweat: true },
   nangis: { eye: "shut", brow: 0.55, browY: 0.0, mouth: "wail", tears: true },
   terpesona: { eye: "heart", brow: 0.3, browY: 0.05, mouth: "open", blush: 1.7 },
+  melotot: { eye: "huge", brow: 0.1, browY: 0.13, mouth: "gape", sweat: true },
+  kosong: { eye: "blank", brow: 0.2, browY: 0.02, mouth: "tiny", blush: 0, marks: ["pale", "gloom"] },
+  pusing: { eye: "spiral", brow: 0.4, browY: 0.04, mouth: "wavy", sweat: true },
+  duit: { eye: "coin", brow: -0.1, browY: 0.07, mouth: "grin", blush: 1.5 },
+  ngamuk: { eye: "angry", brow: -1.0, browY: -0.045, mouth: "teeth", blush: 1.8, marks: ["vein"] },
+  mewek: { eye: "watery", brow: 0.75, browY: 0.07, mouth: "wavy", blush: 1.4 },
+  sinis: { eye: "line", brow: -0.05, browY: -0.02, mouth: "tiny", blush: 0.6 },
+  ngakak: { eye: "cross", brow: 0.2, browY: 0.06, mouth: "laugh", blush: 1.6, marks: ["joy"] },
+  malu: { eye: "shut", brow: 0.5, browY: 0.02, mouth: "wavy", blush: 2.3, marks: ["hatch"] },
+  cengo: { eye: "tiny", brow: 0.15, browY: 0.08, mouth: "drool", blush: 0.8 },
 };
 
 function eye(g: CanvasRenderingContext2D, x: number, y: number, kind: EyeKind, side: number, blink: number, lashes: boolean, sparkle = false) {
   g.save();
   g.translate(x, y);
   g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = "round"; g.lineJoin = "round";
-  if (blink > 0.5 && kind !== "happy" && kind !== "shut" && kind !== "heart") kind = "shut";
+  if (blink > 0.5 && (kind === "open" || kind === "half" || kind === "sideways" || kind === "wide" || kind === "dot")) kind = "shut";
   if (kind === "open" || kind === "half" || kind === "sideways") {
     const rx = 21, ry = 31;
     g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
@@ -75,6 +91,47 @@ function eye(g: CanvasRenderingContext2D, x: number, y: number, kind: EyeKind, s
     g.bezierCurveTo(-46, 2, -30, -36, 0, -14);
     g.bezierCurveTo(30, -36, 46, 2, 0, 30); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = "#fff"; g.beginPath(); g.ellipse(-14, -10, 7, 5, -0.5, 0, Math.PI * 2); g.fill();
+  } else if (kind === "huge") {
+    // eyes out on stalks: far too big, pupils shrunk to pinpoints
+    g.fillStyle = "#fff"; g.lineWidth = 8;
+    g.beginPath(); g.ellipse(side * 6, -6, 46, 56, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(side * 2, -4, 6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(220,60,70,0.7)"; g.lineWidth = 3;
+    for (const a of [0.5, 2.2, 3.9]) { g.beginPath(); g.moveTo(side * 6 + Math.cos(a) * 40, -6 + Math.sin(a) * 50); g.lineTo(side * 6 + Math.cos(a + 0.2) * 22, -6 + Math.sin(a + 0.2) * 28); g.stroke(); }
+  } else if (kind === "blank") {
+    g.fillStyle = "#fff"; g.lineWidth = 7;
+    g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.stroke();
+  } else if (kind === "spiral") {
+    g.fillStyle = "#fff"; g.lineWidth = 6;
+    g.beginPath(); g.arc(0, 0, 32, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineWidth = 5; g.beginPath();
+    for (let a = 0; a < Math.PI * 5; a += 0.2) { const r = 2 + a * 1.7; const px = Math.cos(a * side) * r, py = Math.sin(a * side) * r; if (a === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+    g.stroke();
+  } else if (kind === "coin") {
+    g.fillStyle = "#ffd23f"; g.lineWidth = 7;
+    g.beginPath(); g.arc(0, 0, 33, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = "#c98a12"; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 25, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "#7a4a08"; g.font = "bold 30px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Rp", 0, 2);
+  } else if (kind === "angry") {
+    // a wedge, sharp end toward the nose, with a small hard pupil
+    g.fillStyle = "#fff"; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(side * 34, -22); g.lineTo(side * -30, 4); g.quadraticCurveTo(side * -8, 34, side * 30, 22); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(side * 4, 8, 8, 0, Math.PI * 2); g.fill();
+  } else if (kind === "watery") {
+    // puppy eyes: big, dark, three highlights, a tear bead at the outer corner
+    g.beginPath(); g.ellipse(0, 2, 34, 40, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#fff";
+    g.beginPath(); g.arc(11, -14, 13, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(-12, 14, 8, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(-14, -16, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(110,185,245,0.95)"; g.beginPath(); g.ellipse(side * 36, 34, 10, 14, 0, 0, Math.PI * 2); g.fill();
+  } else if (kind === "line") {
+    g.lineWidth = 11; g.beginPath(); g.moveTo(-26, 0); g.lineTo(26, 0); g.stroke();
+  } else if (kind === "cross") {
+    // > <
+    g.lineWidth = 11; g.beginPath(); g.moveTo(side * -24, -18); g.lineTo(side * 14, 0); g.lineTo(side * -24, 18); g.stroke();
+  } else if (kind === "tiny") {
+    g.beginPath(); g.arc(side * 8, 0, 7, 0, Math.PI * 2); g.fill();
   } else if (kind === "happy") {
     g.lineWidth = 11; g.beginPath(); g.arc(0, 10, 20, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
   } else if (kind === "shut") {
@@ -105,13 +162,38 @@ function mouth(g: CanvasRenderingContext2D, kind: MouthKind, lip: string | undef
     case "wail": cave(() => { g.beginPath(); g.moveTo(x - 30, y + 26); g.quadraticCurveTo(x, y - 30, x + 30, y + 26); g.quadraticCurveTo(x, y + 18, x - 30, y + 26); g.closePath(); }); break;
     case "wavy": g.beginPath(); g.moveTo(x - 30, y + 4); for (let i = 1; i <= 6; i++) g.lineTo(x - 30 + i * 10, y + (i % 2 ? -5 : 5)); g.stroke(); break;
     case "grin": g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x - 32, y - 12, 64, 26, 12); g.fill(); g.stroke(); break;
+    // the jaw on the floor
+    case "gape": cave(() => { g.beginPath(); g.moveTo(x - 30, y - 14); g.quadraticCurveTo(x, y - 22, x + 30, y - 14); g.quadraticCurveTo(x + 40, y + 70, x, y + 78); g.quadraticCurveTo(x - 40, y + 70, x - 30, y - 14); g.closePath(); }); break;
+    // clenched teeth
+    case "teeth": {
+      g.fillStyle = "#fff"; g.lineWidth = 7; g.strokeStyle = INK;
+      g.beginPath(); g.roundRect(x - 46, y - 16, 92, 36, 10); g.fill(); g.stroke();
+      g.lineWidth = 4; for (const dx of [-23, 0, 23]) { g.beginPath(); g.moveTo(x + dx, y - 16); g.lineTo(x + dx, y + 20); g.stroke(); }
+      g.beginPath(); g.moveTo(x - 46, y + 2); g.lineTo(x + 46, y + 2); g.stroke();
+      break;
+    }
+    // laughing with the whole head: a wide D with a row of top teeth
+    case "laugh": {
+      const path = () => { g.beginPath(); g.moveTo(x - 56, y - 16); g.lineTo(x + 56, y - 16); g.quadraticCurveTo(x + 50, y + 62, x, y + 64); g.quadraticCurveTo(x - 50, y + 62, x - 56, y - 16); g.closePath(); };
+      cave(path);
+      g.save(); path(); g.clip(); g.fillStyle = "#fff"; g.fillRect(x - 60, y - 18, 120, 18); g.restore();
+      g.strokeStyle = INK; g.lineWidth = 7; path(); g.stroke();
+      break;
+    }
+    case "tiny": g.beginPath(); g.moveTo(x - 7, y + 4); g.lineTo(x + 7, y + 4); g.stroke(); break;
+    case "drool": {
+      cave(() => { g.beginPath(); g.ellipse(x, y + 6, 20, 15, 0, 0, Math.PI * 2); });
+      g.fillStyle = "rgba(150,205,245,0.95)"; g.beginPath(); g.roundRect(x + 8, y + 14, 10, 44, 5); g.fill();
+      break;
+    }
   }
   g.restore();
 }
 
 function brow(g: CanvasRenderingContext2D, x: number, y: number, side: number, tilt: number, color: string, thick: number) {
   g.save(); g.translate(x, y);
-  g.rotate(side * -tilt * 0.6);
+  // (the sign was the other way round until 17 Des 2026: "sedih" came out with angry brows and "kesal" with sad ones)
+  g.rotate(side * tilt * 0.6);
   g.strokeStyle = color; g.lineWidth = thick; g.lineCap = "round";
   g.beginPath(); g.moveTo(-22, 3); g.quadraticCurveTo(0, -6, 22, 3); g.stroke();
   g.restore();
@@ -133,7 +215,9 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   const ex = spec.extras ?? {};
   g.fillStyle = spec.skin; g.fillRect(0, 0, S, S);
   // features are authored around (256,255); enlarge 1.2x and sit them a little lower on the pillow
-  g.translate(256, 280); g.scale(1.2, 1.2); g.translate(-256, -255);
+  // (the loud expressions are drawn a size bigger still: they have to read in a wide shot)
+  const big = EXPRS_LUCU.includes(st.expr) ? 1.42 : 1.2;
+  g.translate(256, 280); g.scale(big, big); g.translate(-256, -255);
   // blush
   g.fillStyle = "rgba(240,110,120,0.32)";
   const bl = L.blush ?? 1;
@@ -173,7 +257,8 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
     g.bezierCurveTo(S / 2 + 70, 300, S / 2 + 30, 290, S / 2, 302);
     g.fill();
   }
-  mouth(g, st.talk ? (L.mouth === "open" || L.mouth === "wail" ? L.mouth : "talk") : L.mouth, ex.lipstick);
+  const keep: MouthKind[] = ["open", "wail", "gape", "teeth", "laugh"];
+  mouth(g, st.talk ? (keep.includes(L.mouth) ? L.mouth : "talk") : L.mouth, ex.lipstick);
   if (ex.plester) {
     g.save(); g.translate(355, 280); g.rotate(-0.5);
     g.fillStyle = "#f2c38e"; g.strokeStyle = "rgba(120,80,40,0.6)"; g.lineWidth = 3;
@@ -188,6 +273,26 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   if (L.sweat) {
     g.fillStyle = "rgba(120,190,245,0.95)";
     g.beginPath(); g.moveTo(392, 150); g.quadraticCurveTo(410, 185, 400, 198); g.quadraticCurveTo(380, 205, 378, 185); g.closePath(); g.fill();
+  }
+  for (const m of L.marks ?? []) {
+    if (m === "pale") { g.save(); g.resetTransform(); const gr = g.createRadialGradient(S / 2, S * 0.52, 20, S / 2, S * 0.52, S * 0.5); gr.addColorStop(0, "rgba(232,238,248,0.55)"); gr.addColorStop(0.7, "rgba(232,238,248,0.3)"); gr.addColorStop(1, "rgba(232,238,248,0)"); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.restore(); }
+    if (m === "gloom") {
+      g.strokeStyle = "rgba(70,90,160,0.75)"; g.lineWidth = 6; g.lineCap = "round";
+      [150, 172, 194, 216, 300, 322, 344, 366].forEach((x, i) => { g.beginPath(); g.moveTo(x, 120); g.lineTo(x, 150 + (i % 3) * 16); g.stroke(); });
+    }
+    if (m === "vein") {
+      g.strokeStyle = "#e5283c"; g.lineWidth = 9; g.lineCap = "round";
+      const vx = 372, vy = 150;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(vx + sx * 22, vy + sy * 6); g.quadraticCurveTo(vx + sx * 6, vy + sy * 6, vx + sx * 6, vy + sy * 22); g.stroke(); }
+    }
+    if (m === "hatch") {
+      g.strokeStyle = "rgba(225,70,95,0.8)"; g.lineWidth = 5; g.lineCap = "round";
+      for (const cx of [160, 352]) for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(cx + i * 13 - 6, 318); g.lineTo(cx + i * 13 + 6, 294); g.stroke(); }
+    }
+    if (m === "joy") {
+      g.fillStyle = "rgba(110,185,245,0.95)";
+      for (const [tx, ty, r] of [[140, 232, -0.7], [372, 232, 0.7]] as [number, number, number][]) { g.save(); g.translate(tx, ty); g.rotate(r); g.beginPath(); g.ellipse(0, 0, 9, 17, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

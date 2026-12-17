@@ -8,7 +8,7 @@ import { EffectComposer } from "@react-three/postprocessing";
 import { BloomEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from "postprocessing";
 import { loadFont } from "@remotion/google-fonts/Fredoka";
 import { CAST, APRI } from "./cast";
-import { EXPRS, Expr } from "./face";
+import { EXPRS, EXPRS_LUCU, Expr } from "./face";
 import { Warga, blinkAt, idlePose, walkPose, Pose } from "./rig";
 
 const { fontFamily } = loadFont("normal", { weights: ["600", "700"], subsets: ["latin"] });
@@ -144,12 +144,12 @@ export const WargaLineup: React.FC = () => {
 const FCAM = { pos: [0, 2.35, 13.5] as [number, number, number], look: [0, 1.75, 0] as [number, number, number], fov: 30 };
 const gridPos = (i: number): [number, number] => [((i % 5) - 2) * 2.05, i < 5 ? 1.55 : -1.25];
 
-const FacesScene: React.FC<{ who: number }> = ({ who }) => {
+const FacesScene: React.FC<{ who: number; list: Expr[] }> = ({ who, list }) => {
   const f = useCurrentFrame();
-  const ws = useMemo(() => EXPRS.map((_, i) => { const w = new Warga(CAST[who]); const [x, y] = gridPos(i); w.root.position.set(x, y, 0); return w; }), [who]);
+  const ws = useMemo(() => list.map((_, i) => { const w = new Warga(CAST[who]); const [x, y] = gridPos(i); w.root.position.set(x, y, 0); return w; }), [who]);
   ws.forEach((w, i) => {
-    w.setPose({ ...idlePose(f / 30, i), headTilt: [0, 0.06, 0.1, -0.05, 0.1, -0.06, 0.12, -0.1, 0.05, 0.08][i], headNod: EXPRS[i] === "sedih" || EXPRS[i] === "nangis" ? 0.12 : 0 });
-    w.setFace(EXPRS[i]);
+    w.setPose({ ...idlePose(f / 30, i), headTilt: [0, 0.06, 0.1, -0.05, 0.1, -0.06, 0.12, -0.1, 0.05, 0.08][i], headNod: list[i] === "sedih" || list[i] === "nangis" ? 0.12 : 0 });
+    w.setFace(list[i]);
   });
   return (
     <>
@@ -161,13 +161,15 @@ const FacesScene: React.FC<{ who: number }> = ({ who }) => {
   );
 };
 
-export const WargaFaces: React.FC<{ who?: number }> = ({ who = 0 }) => {
+/** `lucu`: the ten loud expressions (EXPRS_LUCU) instead of the ten everyday ones */
+export const WargaFaces: React.FC<{ who?: number; lucu?: boolean }> = ({ who = 0, lucu = false }) => {
   const { width, height } = useVideoConfig();
+  const list = lucu ? EXPRS_LUCU : EXPRS;
   return (
     <AbsoluteFill style={{ background: "#e7f0ff" }}>
-      <Canvas bg="#e7f0ff"><FacesScene who={who} /></Canvas>
-      <div style={{ position: "absolute", top: 30, left: 50, fontFamily, fontWeight: 700, fontSize: 46, color: "#2d2a4a" }}>{CAST[who].name}: 10 ekspresi</div>
-      {EXPRS.map((e, i) => {
+      <Canvas bg="#e7f0ff"><FacesScene who={who} list={list} /></Canvas>
+      <div style={{ position: "absolute", top: 30, left: 50, fontFamily, fontWeight: 700, fontSize: 46, color: "#2d2a4a" }}>{CAST[who].name}: {lucu ? "10 ekspresi lucu" : "10 ekspresi"}</div>
+      {list.map((e, i) => {
         const [x, y] = gridPos(i);
         const p = toScreen(new THREE.Vector3(x, y - 0.05, 0.3), FCAM.pos, FCAM.look, FCAM.fov, width, height);
         return <Label key={e} x={p.x} y={p.y} title={e} size={30} />;
