@@ -238,7 +238,7 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   }
   // eye bags only under an eye that is actually open: under a shut, flat or blanked-out eye the two arcs read as a
   // second pair of eyes (user, 17 Des 2026: "ada yg dobel dobel mukanya")
-  if (ex.bags && !blink && (L.eye === "open" || L.eye === "half" || L.eye === "sideways" || L.eye === "dot")) {
+  if (ex.bags && !blink && (L.eye === "open" || L.eye === "half" || L.eye === "sideways" || L.eye === "dot" || L.eye === "wide")) {
     g.strokeStyle = "rgba(90,60,80,0.55)"; g.lineWidth = 5; g.lineCap = "round";
     for (const x of [exL, exR]) { g.beginPath(); g.arc(x, ey + 22, 20, Math.PI * 0.25, Math.PI * 0.75); g.stroke(); }
   }
