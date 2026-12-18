@@ -46,7 +46,12 @@ def main(lama, folder, total, audio, hasil):
     folder = pathlib.Path(folder)
     baca = None if str(lama) == "-" else subprocess.Popen([FF, "-hide_banner", "-loglevel", "error", "-i", str(lama), "-an", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"], stdout=subprocess.PIPE)
     tulis = subprocess.Popen([FF, "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
-                              "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(FPS),
+                              "-i", str(audio), "-map", "0:v", "-map", "1:a",
+                              # JPEG = rentang penuh, matriks BT.601. Diubah ke standar video (rentang terbatas, BT.709) dan diberi
+                              # tanda, supaya aplikasi yang mengabaikan tanda "rentang penuh" tidak menampilkannya pucat atau pekat.
+                              "-vf", "scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+                              "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                              "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-r", str(FPS),
                               "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(hasil)], stdin=subprocess.PIPE)
     sumber = jpeg_dari(baca.stdout) if baca else iter(())
     # Remotion menamai gambar dengan nol di depan menurut frame terakhir rentangnya ("element-007.jpeg" untuk rentang
