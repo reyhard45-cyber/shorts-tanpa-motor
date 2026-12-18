@@ -7,6 +7,7 @@ lalu skrip ini menyusun ulang videonya. Frame n diambil dari <folder>/element-<n
 lama. Video baru boleh lebih panjang dari yang lama (ekor tambahan harus ada gambarnya semua).
 
 Usage: python -I -X utf8 tools/tambal_video.py <lama.mp4> <folder gambar> <jumlah frame baru> <audio.wav> <hasil.mp4>
+       <lama.mp4> boleh "-" kalau SEMUA frame ada gambarnya (render penuh di laptop, dipakai S2 Ep 1 pada 18 Des 2026).
 Catatan: frame lama lewat sebagai JPEG mutu tinggi lalu semua dikompres ulang sekali (crf 16), jadi tambal dari hasil
 render asli, jangan dari hasil tambalan. ffmpeg bawaan Remotion tidak punya rawvideo, karena itu jalurnya JPEG; beda
 warna frame lama dan frame tambalan lewat jalur ini terukur di bawah 1 tingkat per kanal.
@@ -43,11 +44,11 @@ def jpeg_dari(pipa):
 
 def main(lama, folder, total, audio, hasil):
     folder = pathlib.Path(folder)
-    baca = subprocess.Popen([FF, "-hide_banner", "-loglevel", "error", "-i", str(lama), "-an", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"], stdout=subprocess.PIPE)
+    baca = None if str(lama) == "-" else subprocess.Popen([FF, "-hide_banner", "-loglevel", "error", "-i", str(lama), "-an", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"], stdout=subprocess.PIPE)
     tulis = subprocess.Popen([FF, "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS), "-i", "-",
                               "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(FPS),
                               "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(hasil)], stdin=subprocess.PIPE)
-    sumber = jpeg_dari(baca.stdout)
+    sumber = jpeg_dari(baca.stdout) if baca else iter(())
     # Remotion menamai gambar dengan nol di depan menurut frame terakhir rentangnya ("element-007.jpeg" untuk rentang
     # 0-194), jadi nomor frame dibaca dari namanya, bukan ditebak
     tambalan = {int(re.search(r"(\d+)\.jpe?g$", f.name).group(1)): f for f in folder.iterdir() if re.search(r"(\d+)\.jpe?g$", f.name)}
@@ -62,7 +63,9 @@ def main(lama, folder, total, audio, hasil):
             tulis.stdin.write(lama_frame); asli += 1
         if n % 500 == 0:
             print(f"frame {n}/{total}", flush=True)
-    tulis.stdin.close(); tulis.wait(); baca.kill()
+    tulis.stdin.close(); tulis.wait()
+    if baca:
+        baca.kill()
     print(f"selesai: {hasil} ({total} frame: {asli} dari video lama, {ganti} diganti dari {len(tambalan)} gambar tambalan)")
     assert ganti == len([n for n in tambalan if n < total]), "ada gambar tambalan yang tidak terpakai"
 
