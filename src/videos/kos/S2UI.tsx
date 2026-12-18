@@ -67,9 +67,11 @@ export const Live: React.FC<{ f: number; at: number; title: string; viewers: num
       <span style={{ ...chip(RED, "#fff", 38), boxShadow: "none" }}><Dot size={20} />LIVE</span>
       <span style={{ ...chip("rgba(13,15,24,0.75)", "#fff", 36), boxShadow: "none" }}>{Math.round(viewers + (f - at) * rate).toLocaleString("id-ID")} nonton</span>
     </div>
-    <div style={{ position: "absolute", top: 176, left: 30, right: 30, textAlign: "center", transform: `scale(${popIn(f, at + 3)}) rotate(-1.5deg)` }}>
-      <span style={{ ...chip(green ? GREEN : RED, "#fff", size), padding: "10px 24px" }}><Dot size={24} />{title}</span>
-    </div>
+    {title && (
+      <div style={{ position: "absolute", top: 176, left: 30, right: 30, textAlign: "center", transform: `scale(${popIn(f, at + 3)}) rotate(-1.5deg)` }}>
+        <span style={{ ...chip(green ? GREEN : RED, "#fff", size), padding: "10px 24px" }}><Dot size={24} />{title}</span>
+      </div>
+    )}
     <div style={{ position: "absolute", left: 44, bottom: 640, width: 700 }}>
       {comments.map((c, i) => ({ c, a: at + 10 + i * 11 })).filter((x) => f >= x.a).slice(-4).map(({ c, a }) => {
         const k = fadeIn(f, a, 6);
