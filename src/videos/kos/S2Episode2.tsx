@@ -23,7 +23,7 @@ import { Overlays } from "./S2Episode2UI";
 export const KOS_S2EP2_FRAMES = TOTAL;
 
 type Who = "apri" | "dina" | "endang" | "isti" | "adit" | "x1";
-type LookName = "sore" | "pagi" | "kamar" | "kamarSore" | "kamarMalam" | "emak" | "kamarSeram" | "kamarEkor";
+type LookName = "sore" | "pagi" | "kamar" | "kamarSore" | "kamarMalam" | "emak" | "kamarSeram" | "kamarSeramBalik" | "kamarEkor";
 /** wajah: stage of the stain (0 = painted over). tetes: how far the drop has run from each eye, 0..1. belakang: false
  *  hides the back wall for shots that look back at the people. pot: where the orchid stands. air / airMerah: puddle size. */
 type Pr = {
@@ -193,7 +193,7 @@ const SHOTS: Sh[] = [
     cast: (f, d) => ({ apri: P(AL, 0.6, "netral", { headTurn: 0.25 }), endang: P(ER, -0.6, "kesal", { armL: mixArm(DOWN, PALM, ease(seg(d, 4, 20))), headTurn: -0.25 }) }) },
   { from: K.BENTAR, look: "kamarSeram", a: cu(AL, 0.2, 5.4, 0.15), b: cu(AL, 0.2, 5.2, 0.15),
     cast: (f, d) => ({ apri: P(AL, 0.4, "licik", { armL: mixArm(HOLD, SHOW, ease(seg(d, 2, 16))) }) }), props: () => ({ apri: "botol" }) },
-  { from: K.NAIK, look: "kamarSeram", a: { pos: rp(1.2, 1.7, -6.4), look: rp(1.4, 1.15, -1.2), fov: 32 }, b: { pos: rp(1.2, 1.7, -6.1), look: rp(1.4, 1.15, -1.2), fov: 32 },
+  { from: K.NAIK, look: "kamarSeramBalik", a: { pos: rp(1.2, 1.7, -6.4), look: rp(1.4, 1.15, -1.2), fov: 32 }, b: { pos: rp(1.2, 1.7, -6.1), look: rp(1.4, 1.15, -1.2), fov: 32 },
     cast: () => ({ adit: P(RV.adit, Math.PI, "kaget", { armR: { swing: 0.4, raise: 1.5, bend: 2.0 } }, { noProp: true }) }), props: () => BELAKANG },
   { from: K.TUANG, look: "kamarSeram", a: two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), b: push(two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), 0.965),
     cast: (f, d) => ({
@@ -206,12 +206,12 @@ const SHOTS: Sh[] = [
   { from: K.SIRAM, look: "sore", a: POT_CAM, b: push(POT_CAM, 0.96),
     cast: (f) => ({ adit: P([BE[0] + 0.2, BE[1], BE[2]], 0.95, "ngakak", { armL: { ...POUR, swing: 1.35 + Math.sin(f * 0.3) * 0.1, bend: 0.3 } }, { noProp: true }) }),
     props: (f, d) => ({ adit: "gayung", air: 0.5, airMerah: 0.5 + 0.5 * seg(d, 0, 60) }) },
-  { from: K.DUA, look: "kamarSeram", a: REV, b: push(REV, 0.97),
+  { from: K.DUA, look: "kamarSeramBalik", a: REV, b: push(REV, 0.97),
     cast: () => semua({ apri: "netral", endang: "kesal", adit: "panik", dina: "panik", isti: "senyum" }), props: () => BELAKANG },
   { from: K.TIGA, look: "kamarSeram", a: WJ, b: push(WJ, 0.96), cast: () => ({}) },
   { from: K.MERAH, look: "kamarSeram", a: WJ, b: push(WJ, 0.9), cast: () => ({}),
     props: (f, d) => ({ merah: true, tetes: [seg(d, 8, 62), seg(d, 34, 81) * 0.8] }) },
-  { from: K.DARAH, look: "kamarSeram", a: REV, b: push(REV, 0.95),
+  { from: K.DARAH, look: "kamarSeramBalik", a: REV, b: push(REV, 0.95),
     cast: (f) => semua({ apri: "kaget", adit: "ngeri", dina: "ngeri" }, { endang: P([RV.endang[0], Math.abs(Math.sin(f * 0.5)) * 0.05, RV.endang[2]], Math.PI, "teriak", { armL: HUG, armR: HUG }, { blink: 0 }), isti: P(RV.isti, Math.PI, "kosong", {}, { blink: 0 }) }),
     props: () => BELAKANG },
   { from: K.COLEK, look: "kamarSeram", a: SISI, b: push(SISI, 0.95),
@@ -283,6 +283,11 @@ const LOOKS: Record<LookName, Look> = {
   // the same five o'clock while the face is still a face: the room has gone dim and cool, and the only warmth is the low
   // light from the door. "kamarSore" is the room once it is only a leak.
   kamarSeram: { bg: "#4a3a30", fog: [30, 70], key: ["#ff9c56", 1.5, [1.6, 4.2, 9]], hemi: ["#8a84a8", "#241c28", 0.42], rim: ["#ff9a60", 0.5], lamp: 0, teras: 0, bloom: [0.4, 0.86], vig: "16,8,16,0.68", goyang: 1 },
+  // the same room seen from the wall, looking back at the people. They face the wall, so the key is behind them and in
+  // the GitHub render of 19 Des their faces came out at a third of the brightness of the other shots, right at "nangis
+  // darah". One lamp with fall-off where the wall is (the wall itself is hidden in these shots) gives the faces back.
+  kamarSeramBalik: { bg: "#4a3a30", fog: [30, 70], key: ["#ff9c56", 1.5, [1.6, 4.2, 9]], hemi: ["#8a84a8", "#241c28", 0.42], rim: ["#ff9a60", 0.5], lamp: 0, teras: 0, bloom: [0.4, 0.86], vig: "16,8,16,0.68", goyang: 1,
+    sorot: ["#ffb078", 15, [0.45, 2.1, -4.4], 10] },
   // the tail: daylight, but the room has not quite let go
   kamarEkor: { bg: "#857a6e", fog: [40, 90], key: ["#ffe2c4", 1.3, [1.2, 6, 9]], hemi: ["#c4c0d6", "#383040", 0.58], rim: ["#ffd0b0", 0.4], lamp: 0, teras: 0, bloom: [0.3, 0.9], vig: "22,14,26,0.6", goyang: 0.7 },
   emak: { bg: "#2a1f2c", fog: [30, 70], key: ["#ffd9b0", 1.5, [3, 7, 8]], hemi: ["#e8c8d8", "#3a2c38", 0.75], rim: ["#7f95ff", 0.5], lamp: 0, teras: 0, bloom: [0.3, 0.9], vig: "30,16,30,0.45" },
