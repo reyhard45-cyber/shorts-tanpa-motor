@@ -1,4 +1,5 @@
-// "Kos Bu Endang" Season 2 Ep 3 "Arwah di Live Isti": timing shared by the 3D scene (S2Episode3.tsx) and the 2D overlays
+// "Kos Bu Endang" Season 2 Ep 3 "Nenek di Belakang Isti" (rewritten 19 Des 2026: a real apparition instead of dust
+// orbs): timing shared by the 3D scene (S2Episode3.tsx) and the 2D overlays
 // (S2Episode3UI.tsx). Everything hangs off voice_s2ep3.json (tools/voice_kos_s2ep3.py). Lines whose `who` is "narasi" are
 // Apri's voice-over.
 import voice from "./voice_s2ep3.json";
@@ -35,65 +36,72 @@ export const talking = (who: string, f: number) => {
 
 // ---------- key frames: one per shot or insert ----------
 export const K = {
-  // Babak 1: the oddity. Frame 0 is the hook: Isti live, white orbs drifting behind her
-  JAM11: W("s2c01", "Selalu") - 4,
-  LANGSUNG: S("s2c02") - 4,
-  KAMERA: W("s2c02", "Dilihat", 1) - 4,
+  // Babak 1: the oddity. Frame 0 is the hook: her live, and an old woman standing behind her
+  SELALU: W("s2c01", "Selalu") - 4,
+  LANGSUNG: S("s2c02") - 4,                    // seen from inside the room: nobody
+  KAMERA: W("s2c02", "Dilihat", 1) - 4,        // seen through the phone: there
+  SENYUM: W("s2c02", "Senyum") - 4,
   NAIK3: S("s2c03") - 4,
   SEPAKAT: W("s2c03", "Malam", 1) - 4,
-  NIPU: W("s2c03", "Isti") - 4,
-  ADIT4: S("s2c04") - 8,
+  NIPU: W("s2c03", "Isti") - 4,                // somebody else's clip about her, full screen
+  ADIT4: S("s2c04") - 6,
   SUMPAH: S("s2c05") - 6,
   // Babak 2: what it costs
-  LAPOR: S("s2c06") - 6,
+  LAPOR: S("s2c06") - 6,                       // the report, full screen
   UANGKOS: W("s2c06", "Padahal") - 4,
-  JUJUR: S("s2c07") - 6,
-  BIASANYA: W("s2c07", "Biasanya") - 4,
-  SEKARANG: W("s2c07", "Sekarang") - 4,
-  SEWA: S("s2c08") - 10,
-  DINA9: S("s2c09") - 6,
+  BERHENTI: S("s2c07") - 8,
+  KATA8: S("s2c08") - 4,
+  JADI: W("s2c08", "Jadi") - 2,                // the ring light is unplugged
+  DINA9: S("s2c09") - 8,
   // Babak 3: looking into it
   TONTON: S("s2c10") - 8,
-  STRUK: W("s2c10", "Bolanya") - 4,
-  RABU: W("s2c10", "Cuma") - 4,
-  HUJAN: S("s2c11") - 6,
-  MALAMLAIN: W("s2c11", "Malam") - 4,
-  DINA12: S("s2c12") - 6,
-  NEMPEL: W("s2c12", "Nempel") - 4,
-  LEWAT: S("s2c13") - 5,
-  BEDAK: S("s2c14") - 8,
-  PENUH: W("s2c14", "Layarnya") - 4,
-  DEBU: S("s2c15") - 6,
-  RING: W("s2c15", "Isti") - 4,
-  SIAPA: W("s2c15", "Tinggal") - 4,
-  JENDELA: S("s2c16") - 10,
-  NEPUK: W("s2c16", "Dan") - 4,
-  SEBELUM: W("s2c16", "nepuk") - 8,
+  STRUK: W("s2c10", "aku", 1) - 4,             // the back of the receipt, full screen
+  SITU: W("s2c10", "Dia") - 4,                 // a replay: always the same spot
+  RABU: S("s2c11") - 4,                        // the wet night's replay: nobody behind her
+  HUJAN: W("s2c11", "Rabu", 1) - 4,
+  DINA12: S("s2c12") - 8,
+  JENDELA12: W("s2c12", "Dia", 1) - 4,         // the replay again: she is turned to the window
+  LEWAT: S("s2c13") - 6,
+  LAP: S("s2c14") - 8,
+  GANTI14: W("s2c14", "HP-nya") - 4,
+  TETEP: W("s2c14", "Neneknya") - 4,           // through his phone: still there
+  KEKAMERA: W("s2c14", "Sekali") - 4,          // and this once she turns to the lens
+  BERDIRI: S("s2c15") - 10,
+  ARAH: W("s2c15", "ngadep") - 4,
+  JENDELA15: W("s2c15", "Jendela") - 4,
+  LUAR16: S("s2c16") - 8,
+  BANGKU: W("s2c16", "ada") - 4,
+  BUKAN: W("s2c16", "Bukan") - 4,
+  TINGGI: W("s2c16", "Tingginya") - 4,
+  JAM17: S("s2c17") - 8,
+  ORANG: W("s2c17", "Itu", 1) - 4,           // (the first "itu" is inside the sentence before)
   // Babak 4: the proof
-  KLARIF: S("s2c17") - 12,
-  MARAH: W("s2c17", "Yang") - 4,
-  LIAT: S("s2c18") - 5,
-  MASAPRI: W("s2c18", "Mas") - 4,
-  TEPUK: S("s2c19") - 10,
-  SATURT: E("s2c19") + 4,
-  GUYS: S("s2c21") - 6,
-  GANTI21: W("s2c21", "ganti") - 2,
-  RALAT: S("s2c22") - 6,
+  MINGGU: S("s2c18") - 10,
+  NUNGGU: W("s2c18", "Kami") - 4,
+  NUNJUK: S("s2c19") - 8,
+  NAIK20: S("s2c20") - 8,
+  TEMPEL: W("s2c20", "HP-nya") - 4,
+  KAMU: S("s2c21") - 10,
+  HPNYA: S("s2c22") - 8,                       // his phone, full screen
+  HAFAL: W("s2c22", "Dia") - 4,
+  TAHUNYA: W("s2c22", "Tahunya") - 4,
+  PAPAN: W("s2c22", "Papan") - 4,
+  GUYS: S("s2c23") - 8,
+  GANTI23: W("s2c23", "judulnya") - 4,
+  RALAT: S("s2c24") - 6,
   // Babak 5: the answer
-  CUCI: S("s2c23") - 10,
-  PERTAMA: S("s2c24") - 6,
-  DICABUT: S("s2c25") - 6,
-  SARUNG: W("s2c25", "Aku") - 4,
-  MASBANTAL: W("s2c25", "Mas") - 4,
-  SEWA26: S("s2c26") - 6,
-  ANGKER: W("s2c26", "Kosnya") - 4,
-  BANTALKU: W("s2c26", "Yang") - 4,
+  LANJUT: S("s2c25") - 8,
+  TIRAI: W("s2c25", "Tapi") - 4,
+  PAKRT: S("s2c26") - 8,
+  DICABUT: W("s2c26", "Laporannya") - 4,       // the reports withdrawn, full screen
+  PAPAN26: W("s2c26", "Papan") - 4,
   // the tail
-  EKOR: S("s2c27") - 12,
-  PUNDAK: W("s2c27", "Tapi") - 4,
-  EMAK: S("s2c28") - 8,
-  FOTO: W("s2c28", "Emak", 1) - 4,
-  GESER: E("s2c28") + 4,
+  EKOR: S("s2c27") - 10,
+  ULANG27: W("s2c27", "nenek") - 4,
+  EMAK: S("s2c28") - 14,
+  FOTO: W("s2c28", "Itu", 1) - 4,
+  TAMU: W("s2c28", "Emak", 2) - 4,
+  GESER: E("s2c28") + 6,
   BISIK: S("s2c29") - 8,
   END: E("s2c29") + 14,
 };

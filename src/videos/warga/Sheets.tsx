@@ -8,7 +8,7 @@ import { EffectComposer } from "@react-three/postprocessing";
 import { BloomEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from "postprocessing";
 import { loadFont } from "@remotion/google-fonts/Fredoka";
 import { CAST, APRI } from "./cast";
-import { EXPRS, EXPRS_LUCU, Expr } from "./face";
+import { EXPRS, EXPRS_LUCU, EXPRS_TAKUT, Expr } from "./face";
 import { Warga, blinkAt, idlePose, walkPose, Pose } from "./rig";
 
 const { fontFamily } = loadFont("normal", { weights: ["600", "700"], subsets: ["latin"] });
@@ -161,14 +161,15 @@ const FacesScene: React.FC<{ who: number; list: Expr[] }> = ({ who, list }) => {
   );
 };
 
-/** `lucu`: the ten loud expressions (EXPRS_LUCU) instead of the ten everyday ones */
-export const WargaFaces: React.FC<{ who?: number; lucu?: boolean }> = ({ who = 0, lucu = false }) => {
+/** `lucu`: the ten loud expressions (EXPRS_LUCU) instead of the ten everyday ones.
+ *  `takut`: the four fear faces (EXPRS_TAKUT) next to the loud ones they replace in a scary scene */
+export const WargaFaces: React.FC<{ who?: number; lucu?: boolean; takut?: boolean }> = ({ who = 0, lucu = false, takut = false }) => {
   const { width, height } = useVideoConfig();
-  const list = lucu ? EXPRS_LUCU : EXPRS;
+  const list: Expr[] = takut ? [...EXPRS_TAKUT, "kaget", "panik", "melotot", "kosong", "mewek", "netral"] : lucu ? EXPRS_LUCU : EXPRS;
   return (
     <AbsoluteFill style={{ background: "#e7f0ff" }}>
       <Canvas bg="#e7f0ff"><FacesScene who={who} list={list} /></Canvas>
-      <div style={{ position: "absolute", top: 30, left: 50, fontFamily, fontWeight: 700, fontSize: 46, color: "#2d2a4a" }}>{CAST[who].name}: {lucu ? "10 ekspresi lucu" : "10 ekspresi"}</div>
+      <div style={{ position: "absolute", top: 30, left: 50, fontFamily, fontWeight: 700, fontSize: 46, color: "#2d2a4a" }}>{CAST[who].name}: {takut ? "4 ekspresi takut (baris atas kiri) dan pembandingnya" : lucu ? "10 ekspresi lucu" : "10 ekspresi"}</div>
       {list.map((e, i) => {
         const [x, y] = gridPos(i);
         const p = toScreen(new THREE.Vector3(x, y - 0.05, 0.3), FCAM.pos, FCAM.look, FCAM.fov, width, height);

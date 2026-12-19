@@ -17,7 +17,12 @@ export type Spec = ConstructorParameters<typeof Warga>[0];
 export type Act = { pos: V3; turn?: number; expr: Expr; pose?: Pose; walk?: number; sit?: number; blink?: number; noProp?: boolean };
 export type Stage<W extends string> = Partial<Record<W, Act>>;
 export type Cam = { pos: V3; look: V3; fov: number };
-export type Look = { bg: string; fog: [number, number]; key: [string, number, V3]; hemi: [string, string, number]; rim: [string, number]; lamp: number; teras: number; bloom: [number, number]; vig: string | null };
+export type Look = { bg: string; fog: [number, number]; key: [string, number, V3]; hemi: [string, string, number]; rim: [string, number]; lamp: number; teras: number; bloom: [number, number]; vig: string | null;
+  /** hand-held amount of the camera (default 0.3; 1 for the scary looks) */
+  goyang?: number;
+  /** one lamp with fall-off: [colour, intensity, offset from the look's centre, reach]. A directional key lights the
+   *  far wall as hard as the face, so a room can only go dark behind someone if the light that reaches them fades */
+  sorot?: [string, number, V3, number] };
 export type Shot<W extends string, L extends string, P> = { from: number; look: L; a: Cam; b?: Cam; wob?: boolean; bw?: boolean; cast: (f: number, d: number, k: number) => Stage<W>; props?: (f: number, d: number, k: number) => P };
 export type World<W extends string, P> = {
   g: THREE.Group;
@@ -66,6 +71,100 @@ export const mid = (a: V3, b: V3): V3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 
 export const two = (a: V3, b: V3, d = 9.4): Cam => { const m = mid(a, b); return around(m, 0, d, m[1] + 1.7, m[1] + 1.3, 32); };
 export const P = (pos: V3, turn: number, expr: Expr, pose: Pose = {}, extra: Partial<Act> = {}): Act => ({ pos, turn, expr, pose, ...extra });
 
+// ---------- life ----------
+// User, 19 Des 2026: "kayanya animasi skrng terllu kaku". A shot used to hold one pose: the idle breath was 8 mm, and any
+// pose a shot authored replaced it outright, so nobody moved while talking, nobody flinched when their face changed and
+// nobody shook when afraid. This layer is ADDED on top of whatever pose a shot gives, for every character, every frame:
+//   breath and weight shift · the head and arms of someone who is talking · a jolt when a face changes (a small settle
+//   after a cut) · a shiver for the fear faces · a bounce for laughter · a hitch for crying
+// Amounts are small on purpose: it has to read as alive, not as dancing.
+const GEMETAR: Partial<Record<Expr, number>> = { ngeri: 1, teriak: 1.3, melotot: 0.8, panik: 0.6, ngamuk: 0.6, nangis: 0.45, mewek: 0.3, kosong: 0.22, lirik: 0.12, lirikKiri: 0.12 };
+const LONJAK: Partial<Record<Expr, number>> = { kaget: 1, melotot: 1.3, ngeri: 1.1, teriak: 1.4, ngamuk: 1.1, panik: 0.8, ngakak: 0.9, duit: 0.8, kosong: 0.7, ketawa: 0.6, terpesona: 0.6, mewek: 0.5, cengo: 0.5, malu: 0.5, lirik: 0.5, lirikKiri: 0.5 };
+const TAWA: Partial<Record<Expr, number>> = { ketawa: 0.7, ngakak: 1 };
+export type Hidup = {
+  f: number; seed: number; expr: Expr;
+  /** frames since this face changed or the shot began, and whether that was a cut */
+  ganti: number; potong: boolean;
+  /** 0..1: how much this character is talking around this frame */
+  bicara: number;
+  jalan?: boolean; duduk?: boolean;
+  /** the shot (or a held prop) decides this arm: only breathe on it, do not gesture with it */
+  tanganL?: boolean; tanganR?: boolean;
+};
+export const bicaraAt = (talking: (who: string, f: number) => boolean, who: string, f: number) => {
+  let n = 0;
+  for (let j = -8; j <= 3; j++) if (talking(who, f + j)) n++;
+  return Math.min(1, n / 6);
+};
+/** how long ago (in frames) this character's face changed; `prev(j)` is the face j frames back, undefined if absent */
+export const sejakGanti = (prev: (j: number) => Expr | undefined, d: number, expr: Expr): { ganti: number; potong: boolean } => {
+  for (let j = 1; j <= 16; j++) {
+    if (d - j < 0) return { ganti: d, potong: true };
+    const e = prev(j);
+    if (e !== expr) return { ganti: j - 1, potong: e === undefined };
+  }
+  return { ganti: 99, potong: false };
+};
+export function hidup(pose: Pose, x: Hidup): { pose: Pose; dx: number } {
+  const p: Pose = { ...pose, armL: { ...(pose.armL ?? {}) }, armR: { ...(pose.armR ?? {}) } };
+  const { f, seed: s } = x;
+  const t = f / 30;
+  type N = "bob" | "lean" | "leanFwd" | "headNod" | "headTurn" | "headTilt" | "squash" | "hair";
+  const add = (k: N, v: number) => { if (x.duduk && k === "bob") return; p[k] = (p[k] ?? 0) + v; };
+  const arm = (a: ArmPose, k: keyof ArmPose, v: number) => { a[k] = (a[k] ?? 0) + v; };
+  const kL = x.tanganL ? 0.3 : 1, kR = x.tanganR ? 0.3 : 1;
+  let dx = 0;
+  if (!x.jalan) {
+    const br = Math.sin(t * 2.1 + s);
+    add("bob", br * 0.012); add("squash", br * 0.01);
+    add("lean", Math.sin(t * 0.72 + s * 1.3) * 0.02);
+    add("leanFwd", Math.sin(t * 0.53 + s * 0.9) * 0.012);
+    add("headTurn", Math.sin(t * 0.61 + s * 2.1) * 0.05 + Math.sin(t * 1.73 + s) * 0.018);
+    add("headNod", Math.sin(t * 0.83 + s * 0.7) * 0.025);
+    add("headTilt", Math.sin(t * 0.47 + s * 1.9) * 0.025);
+    add("hair", Math.sin(t * 1.6 + s) * 0.12);
+    const sw = Math.sin(t * 1.05 + s * 1.7);
+    arm(p.armL!, "swing", sw * 0.05 * kL); arm(p.armR!, "swing", -sw * 0.05 * kR);
+    arm(p.armL!, "bend", Math.sin(t * 1.3 + s) * 0.03 * kL); arm(p.armR!, "bend", Math.sin(t * 1.3 + s + 1.4) * 0.03 * kR);
+  }
+  const b = x.bicara;
+  if (b > 0) {
+    add("headNod", b * (Math.sin(f * 0.82 + s) * 0.045 + 0.02));
+    add("headTurn", b * Math.sin(f * 0.31 + s * 2) * 0.05);
+    add("headTilt", b * Math.sin(f * 0.23 + s) * 0.03);
+    add("bob", b * Math.abs(Math.sin(f * 0.41 + s)) * 0.014);
+    add("leanFwd", b * 0.035);
+    // talk with the free hand; a hand that holds something only nods along
+    const g = Math.abs(Math.sin(f * 0.21 + s));
+    arm(p.armL!, "raise", b * (0.05 + 0.05 * Math.sin(f * 0.36 + s)) * kL); arm(p.armL!, "swing", b * 0.14 * g * kL); arm(p.armL!, "bend", b * 0.3 * g * kL);
+    arm(p.armR!, "bend", b * 0.07 * Math.sin(f * 0.5 + s) * (x.tanganR ? 1 : 2));
+  }
+  if (x.ganti < 18) {
+    const j = x.ganti, env = Math.exp(-j / 4.2);
+    // a changed face snaps (cos: full at once); after a cut the body only settles (sin: starts from nothing)
+    const A = (LONJAK[x.expr] ?? 0.3) * (x.potong ? 0.35 : 1), o = x.potong ? Math.sin(j * 0.8) : Math.cos(j * 0.85);
+    add("bob", A * 0.05 * env * o); add("squash", -A * 0.06 * env * o); add("headNod", -A * 0.09 * env * o);
+    arm(p.armL!, "raise", A * 0.1 * env * Math.max(0, o) * kL); arm(p.armR!, "raise", A * 0.1 * env * Math.max(0, o) * kR);
+  }
+  const g = GEMETAR[x.expr] ?? 0;
+  if (g) {
+    add("lean", Math.sin(f * 1.9 + s) * 0.013 * g); add("headTilt", Math.sin(f * 2.1 + s * 1.3) * 0.016 * g); add("headTurn", Math.sin(f * 1.7 + s) * 0.012 * g);
+    arm(p.armL!, "bend", Math.sin(f * 2.0 + s) * 0.04 * g); arm(p.armR!, "bend", Math.sin(f * 2.0 + s + 1) * 0.04 * g);
+    dx = Math.sin(f * 1.8 + s) * 0.007 * g;
+    if (x.expr === "teriak") add("leanFwd", -0.07);
+    if (x.expr === "ngeri") { add("leanFwd", -0.03); add("headNod", -0.03); }
+  }
+  const w = TAWA[x.expr] ?? 0;
+  if (w) { add("bob", Math.abs(Math.sin(f * 0.55 + s)) * 0.03 * w); add("squash", Math.sin(f * 1.1 + s) * 0.02 * w); add("headNod", -0.05 * w); }
+  if (x.expr === "nangis" || x.expr === "mewek") add("bob", Math.abs(Math.sin(f * 0.5 + s)) * 0.01);
+  return { pose: p, dx };
+}
+/** the camera breathes too: `g` is 1 for a nervous hand-held, about 0.3 for a camera that is merely not bolted down */
+export const goyangKamera = (f: number, g: number): [number, number] => [
+  (Math.sin(f * 0.071) * 0.02 + Math.sin(f * 0.173 + 1) * 0.008) * g,
+  (Math.cos(f * 0.059) * 0.014 + Math.sin(f * 0.137) * 0.005) * g,
+];
+
 export const shotAt = <W extends string, L extends string, Pr>(shots: Shot<W, L, Pr>[], end: number, f: number) => {
   let i = 0;
   while (i + 1 < shots.length && f >= shots[i + 1].from) i++;
@@ -92,8 +191,9 @@ export function makeEpisode<W extends string, L extends string, Pr>(cfg: Config<
       const rim = new THREE.DirectionalLight();
       const lamp = new THREE.PointLight("#ffd9a0", 0, 13, 2); lamp.position.set(3.1, 4.3, -0.5);
       const teras = new THREE.PointLight("#ffe2b0", 0, 9, 2); teras.position.set(0, 2.9, -2.6);
-      const g = new THREE.Group(); g.add(hemi, key, key.target, rim, rim.target, lamp, teras);
-      return { g, hemi, key, rim, lamp, teras };
+      const sorot = new THREE.PointLight("#ffffff", 0, 9, 2);
+      const g = new THREE.Group(); g.add(hemi, key, key.target, rim, rim.target, lamp, teras, sorot);
+      return { g, hemi, key, rim, lamp, teras, sorot };
     }, []);
     const fx = useMemo(() => ({
       bloom: new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: 0.3, luminanceThreshold: 0.92, mipmapBlur: true }),
@@ -120,13 +220,16 @@ export function makeEpisode<W extends string, L extends string, Pr>(cfg: Config<
     lights.rim.position.set(c0[0] - 7, 6, c0[2] - 8);
     lights.rim.target.position.set(...c0); lights.rim.target.updateMatrixWorld();
     lights.lamp.intensity = L.lamp; lights.teras.intensity = L.teras;
+    lights.sorot.intensity = L.sorot ? L.sorot[1] : 0;
+    if (L.sorot) { lights.sorot.color.set(L.sorot[0]); lights.sorot.position.set(c0[0] + L.sorot[2][0], L.sorot[2][1], c0[2] + L.sorot[2][2]); lights.sorot.distance = L.sorot[3]; }
     fx.bloom.intensity = L.bloom[0];
     (fx.bloom as unknown as { luminanceMaterial: { threshold: number } }).luminanceMaterial.threshold = L.bloom[1];
 
     // ---- camera ----
     const b = s.b ?? s.a, e = ease(k);
     const pos = lerp3(s.a.pos, b.pos, e), look = lerp3(s.a.look, b.look, e);
-    const wx = s.wob ? Math.sin(f * 0.13) * 0.03 + Math.sin(f * 0.29) * 0.012 : 0, wy = s.wob ? Math.cos(f * 0.11) * 0.025 : 0;
+    const [gx, gy] = goyangKamera(f, L.goyang ?? 0.3);
+    const wx = gx + (s.wob ? Math.sin(f * 0.13) * 0.03 + Math.sin(f * 0.29) * 0.012 : 0), wy = gy + (s.wob ? Math.cos(f * 0.11) * 0.025 : 0);
     const cam = camera as THREE.PerspectiveCamera;
     cam.position.set(pos[0] + wx, pos[1] + wy, pos[2]);
     cam.fov = lerp(s.a.fov, b.fov, e);
@@ -135,17 +238,24 @@ export function makeEpisode<W extends string, L extends string, Pr>(cfg: Config<
 
     // ---- props, then cast ----
     world.update({ f, d, pr, stage, look: s.look });
+    const lalu: (Stage<W> | undefined)[] = [];
+    const dulu = (j: number) => (lalu[j] ??= s.cast(f - j, d - j, seg(f - j, s.from, s.from + d / Math.max(k, 1e-6))));
     WHO.forEach((who, i) => {
       const w = cast[who];
       const a = stage[who];
       w.root.visible = !!a;
       if (!a) return;
       const base = a.walk !== undefined ? walkPose(a.walk, 1.1) : idlePose(t * 0.8, i * 1.7);
-      const pose: Pose = { ...base, ...(world.defPose ? world.defPose(who, pr) : {}), ...a.pose, turn: a.turn ?? 0 };
-      if (a.sit !== undefined) { pose.bob = -0.05; pose.legL = a.sit; pose.legR = a.sit; }
+      const def = world.defPose ? world.defPose(who, pr) : {};
+      const diam: Pose = { ...base, ...def, ...a.pose, turn: a.turn ?? 0 };
+      if (a.sit !== undefined) { diam.bob = -0.05; diam.legL = a.sit; diam.legR = a.sit; }
+      const { pose, dx } = hidup(diam, {
+        f, seed: i * 1.7, expr: a.expr, ...sejakGanti((j) => dulu(j)[who]?.expr, d, a.expr), bicara: bicaraAt(cfg.talking, who, f),
+        jalan: a.walk !== undefined, duduk: a.sit !== undefined, tanganL: !!(a.pose?.armL ?? def.armL), tanganR: !!(a.pose?.armR ?? def.armR) || !a.noProp,
+      });
       w.root.rotation.set(0, 0, 0);
       w.setPose(pose);
-      w.root.position.set(...a.pos);
+      w.root.position.set(a.pos[0] + dx, a.pos[1], a.pos[2]);
       w.handR.visible = !a.noProp;
       w.setFace(a.expr, cfg.talking(who, f), a.blink ?? (a.expr === "terpesona" || a.expr === "ketawa" ? 0 : blinkAt(f, i)));
       if (world.after) world.after(who, w, pose, pr, f);
@@ -205,7 +315,7 @@ export function makeEpisode<W extends string, L extends string, Pr>(cfg: Config<
           </Sequence>
         ))}
         {cfg.sfx.map(([at, name, v], i) => (
-          <Sequence key={i} from={Math.max(0, at)} durationInFrames={90}>
+          <Sequence key={i} from={Math.max(0, at)} durationInFrames={150}>
             <Audio src={sfx(name)} volume={v} />
           </Sequence>
         ))}
@@ -214,8 +324,8 @@ export function makeEpisode<W extends string, L extends string, Pr>(cfg: Config<
             <Audio src={sfx(b.name)} loop volume={vol(b.name === "burung" ? 0.2 : 0.22, b.to - b.from, 8, 8)} />
           </Sequence>
         ))}
-        {cfg.music.map(([from, to, name, v]) => (
-          <Sequence key={from} from={from} durationInFrames={to - from}>
+        {cfg.music.map(([from, to, name, v], i) => (
+          <Sequence key={`m${i}`} from={from} durationInFrames={to - from}>
             <Audio src={sfx(name)} loop volume={vol(v, to - from)} />
           </Sequence>
         ))}

@@ -15,7 +15,9 @@ import { EffectComposer } from "@react-three/postprocessing";
 import { BloomEffect, ToneMappingEffect, ToneMappingMode, BlendFunction } from "postprocessing";
 import { ADIT, APRI, BU_ENDANG, DINA, ISTI, WARGA_GANG } from "../warga/cast";
 import { Expr } from "../warga/face";
+import { Penampakan } from "../warga/penampakan";
 import { ArmPose, Pose, Warga, blinkAt, idlePose, walkPose } from "../warga/rig";
+import { bicaraAt, goyangKamera, hidup, sejakGanti } from "./S2Engine";
 import { buildKos } from "./set";
 import { buildBoard } from "./EpisodeV3";
 import { CL, E, K, S, TOTAL, V3, W, bump, ease, lerp, lerp3, mixArm, pulse, seg, talking, voice } from "./S2Episode1Time";
@@ -65,9 +67,11 @@ type Act = { pos: V3; turn?: number; expr: Expr; pose?: Pose; walk?: number; bli
 type Stage = Partial<Record<Who, Act>>;
 /** speaker: where it is (default: on the kedai table) and whether its light is on. bag: wrapped in a plastic bag.
  *  terpal: the kedai is shut. hp: Bu Endang holds her phone. */
-type Props = { speaker?: V3 | null; nyala?: boolean; bag?: boolean; terpal?: boolean; hp?: boolean; gate?: boolean; door?: number };
+/** emak: the old woman of the tail, standing somewhere behind the living. Nobody in the scene ever looks at her
+ *  (user, 19 Des 2026: "remake ep 1-2 juga", after choosing a real apparition for Ep 3). */
+type Props = { speaker?: V3 | null; nyala?: boolean; bag?: boolean; terpal?: boolean; hp?: boolean; gate?: boolean; door?: number; emak?: { at: V3; turn?: number; toleh?: number } };
 type Cam = { pos: V3; look: V3; fov: number };
-type LookName = "dini" | "pagi" | "malam" | "kamar";
+type LookName = "dini" | "pagi" | "malam" | "kamar" | "seram" | "ekor";
 type Shot = { from: number; look: LookName; a: Cam; b?: Cam; wob?: boolean; cast: (f: number, d: number, k: number) => Stage; props?: (f: number, d: number, k: number) => Props };
 
 const around = (target: V3, ang: number, dist: number, y: number, lookY: number, fov: number): Cam => ({
@@ -114,19 +118,24 @@ const bawa = (p: V3, turn: number, y = 1.12): V3 => [p[0] + Math.sin(turn) * 0.5
 const KE_PAGAR = (u: number): V3 => lerp3([0.4, 0, 0.6], [4.9, 0, 2.5], u);
 const KE_PINTU = (u: number): V3 => lerp3([4.9, 0, 2.5], [4.3, 0, -1.5], u);
 
+/** where the old woman stands: on the terrace behind the four who keep watch, and behind them again in the tail */
+const EMAK_TERAS = { at: [0.95, 0, -3.5] as V3, toleh: -0.3 };
+// (not in the doorway itself: the four of them stand in front of it and hide it. Behind Adit, the short one, her face
+// comes up over his head)
+const EMAK_PINTU = { at: [DP[3][0] + 0.1, 0, DP[3][2] - 1.0] as V3, toleh: 0 };
 const SHOTS: Shot[] = [
   // ===== Babak 1: the oddity =====
   // the hook: readable with the sound off
-  { from: 0, look: "dini", a: HOOK, b: push(HOOK, 0.97),
-    cast: () => ({ adit: P([0.32, 0, -2.45], -0.3, "melotot", { armL: { swing: 0.8, raise: 0.1, bend: 1.3 }, armR: { swing: 0.8, raise: -0.1, bend: 1.3 }, leanFwd: -0.08 }, { noProp: true, blink: 0 }) }),
+  { from: 0, look: "seram", a: HOOK, b: push(HOOK, 0.97),
+    cast: () => ({ adit: P([0.32, 0, -2.45], -0.3, "ngeri", { armL: { swing: 0.8, raise: 0.1, bend: 1.3 }, armR: { swing: 0.8, raise: -0.1, bend: 1.3 }, leanFwd: -0.08 }, { noProp: true, blink: 0 }) }),
     props: () => ({ nyala: true }) },
-  { from: K.JAM2, look: "dini", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
-  { from: K.DICABUT, look: "dini", a: KEDAI_MID, b: push(KEDAI_MID, 0.965),
+  { from: K.JAM2, look: "seram", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
+  { from: K.DICABUT, look: "seram", a: KEDAI_MID, b: push(KEDAI_MID, 0.965),
     cast: (f, d) => ({ dina: P(KD, 0.5, "kesal", { armL: mixArm(DOWN, { swing: 1.2, raise: 0, bend: 0.4 }, pulse(d, 4, 30, 10)), leanFwd: 0.2 * pulse(d, 4, 30, 10) }) }),
     props: (f, d) => ({ nyala: d > 44 }) },
-  { from: K.MASIH, look: "dini", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
-  { from: K.BAYI, look: "dini", a: cu(KD, 0.3, 5.4, 0.15), b: cu(KD, 0.3, 5.1, 0.15),
-    cast: () => ({ dina: P(KD, 0.4, "kosong", {}, { blink: 0 }) }), props: () => ({ nyala: true }) },
+  { from: K.MASIH, look: "seram", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
+  { from: K.BAYI, look: "seram", a: cu(KD, 0.3, 5.4, 0.15), b: cu(KD, 0.3, 5.1, 0.15),
+    cast: () => ({ dina: P(KD, 0.4, "ngeri", {}, { blink: 0 }) }), props: () => ({ nyala: true }) },
   { from: K.TUTUP, look: "pagi", a: cu([0.9, 0, -0.2], -0.25, 5.4, 0.1), b: cu([0.9, 0, -0.2], -0.25, 5.15, 0.1),
     cast: (f, d) => ({ endang: P([0.9, 0, -0.2], -0.5, f < W("s2a03", "Tutup") - 4 ? "kesal" : "ngamuk", { armR: mixArm(REST, { swing: 1.35, raise: 0.1, bend: 0.2 }, ease(seg(d, 2, 16))), headTurn: -0.15, leanFwd: 0.05 }) }),
     props: () => ({ speaker: null }) },
@@ -162,37 +171,37 @@ const SHOTS: Shot[] = [
   // (K.CATAT .. K.HANTU: the back of the receipt, full screen)
   { from: K.HANTU, look: "pagi", a: cu(A2, 0.15, 5.3, 0.15), b: cu(A2, 0.15, 5.0, 0.15),
     cast: (f, d) => ({ apri: P(A2, 0.2, d < 50 ? "malas" : "sinis", { headTilt: 0.1 }) }), props: () => ({ terpal: true, speaker: null }) },
-  { from: K.MALAM4, look: "dini", a: JAGA_CAM, b: push(JAGA_CAM, 0.965),
-    cast: () => jaga("panik", "panik", "senyum", "panik"), props: () => ({ nyala: false }) },
-  { from: K.JAM2PAS, look: "dini", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: (f) => ({ nyala: f >= W("s2a11", "dia") - 8 }) },
-  { from: K.TERIAK, look: "dini", a: cu(JAGA[3], 0.35, 5.6, 0.1, -0.35), b: cu(JAGA[3], 0.35, 5.3, 0.1, -0.35),
-    cast: (f) => ({ adit: P([JAGA[3][0], Math.abs(Math.sin(f * 0.5)) * 0.06, JAGA[3][2]], 0.3, "melotot", { armL: UP, armR: UP }, { noProp: true, blink: 0 }) }), props: () => ({ nyala: true }) },
-  { from: K.LAGI, look: "dini", a: JAGA_CAM, b: push(JAGA_CAM, 0.95),
-    cast: (f) => jaga("melotot", "melotot", "kosong", "melotot", { adit: P([JAGA[3][0], Math.abs(Math.sin(f * 0.5)) * 0.06, JAGA[3][2]], -0.25, "melotot", { armL: UP, armR: UP }, { noProp: true, blink: 0 }) }),
+  { from: K.MALAM4, look: "seram", a: JAGA_CAM, b: push(JAGA_CAM, 0.965),
+    cast: () => jaga("lirikKiri", "lirik", "senyum", "ngeri"), props: () => ({ nyala: false }) },
+  { from: K.JAM2PAS, look: "seram", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: (f) => ({ nyala: f >= W("s2a11", "dia") - 8 }) },
+  { from: K.TERIAK, look: "seram", a: cu(JAGA[3], 0.35, 5.6, 0.1, -0.35), b: cu(JAGA[3], 0.35, 5.3, 0.1, -0.35),
+    cast: (f) => ({ adit: P([JAGA[3][0], Math.abs(Math.sin(f * 0.5)) * 0.06, JAGA[3][2]], 0.3, "teriak", { armL: UP, armR: UP }, { noProp: true, blink: 0 }) }), props: () => ({ nyala: true }) },
+  { from: K.LAGI, look: "seram", a: JAGA_CAM, b: push(JAGA_CAM, 0.95),
+    cast: (f) => jaga("ngeri", "ngeri", "kosong", "teriak", { adit: P([JAGA[3][0], Math.abs(Math.sin(f * 0.5)) * 0.06, JAGA[3][2]], -0.25, "teriak", { armL: UP, armR: UP }, { noProp: true, blink: 0 }) }),
     props: () => ({ nyala: true }) },
-  { from: K.DUA13, look: "dini", a: around([-0.15, 0, -2.5], 0.22, 9.6, 2.5, 1.55, 32), b: around([-0.15, 0, -2.5], 0.22, 9.2, 2.5, 1.55, 32),
-    cast: (f) => ({ apri: P(JAGA[2], -0.2, "panik", { headTurn: -0.1 }), adit: P(JAGA[3], -0.9, "panik", { armL: { swing: 1.1, raise: 0.2, bend: 0.5 + Math.sin(f * 0.5) * 0.15 }, headTurn: -0.2 }, { noProp: true }) }),
-    props: () => ({ nyala: true }) },
-  { from: K.NGGAK14, look: "dini", a: JAGA_CAM, b: push(JAGA_CAM, 0.97),
+  { from: K.DUA13, look: "seram", a: around([-0.15, 0, -2.5], 0.22, 9.6, 2.5, 1.55, 32), b: around([-0.15, 0, -2.5], 0.22, 9.2, 2.5, 1.55, 32),
+    cast: (f) => ({ apri: P(JAGA[2], -0.2, "lirik", { headTurn: -0.1 }), adit: P(JAGA[3], -0.9, "ngeri", { armL: { swing: 1.1, raise: 0.2, bend: 0.5 + Math.sin(f * 0.5) * 0.15 }, headTurn: -0.2 }, { noProp: true }) }),
+    props: () => ({ nyala: true, emak: EMAK_TERAS }) },
+  { from: K.NGGAK14, look: "seram", a: JAGA_CAM, b: push(JAGA_CAM, 0.97),
     cast: (f, d) => { const u = pulse(d, 4, 34, 10); return jaga("sinis", "malas", "malas", "mewek", { apri: P(JAGA[2], -0.1, "sinis", { headTurn: -0.5 * u }), dina: P(JAGA[0], 0.25, "malas", { headTurn: -0.5 * u }), isti: P(JAGA[1], 0.1, "malas", { headTurn: -0.4 * u }) }); },
-    props: () => ({ nyala: true }) },
-  { from: K.BENTAR, look: "dini", a: cu(JAGA[2], -0.1, 5.4, 0.15), b: cu(JAGA[2], -0.1, 5.05, 0.15),
+    props: () => ({ nyala: true, emak: EMAK_TERAS }) },
+  { from: K.BENTAR, look: "seram", a: cu(JAGA[2], -0.1, 5.4, 0.15), b: cu(JAGA[2], -0.1, 5.05, 0.15),
     cast: (f, d) => ({ apri: P(JAGA[2], -0.1, d < 60 ? "malas" : "kaget", { headTurn: 0.35 * Math.sin(d * 0.07), headNod: 0.2 }) }), props: () => ({ nyala: true }) },
-  { from: K.BERARTI, look: "dini", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
-  { from: K.MIC, look: "dini", a: { pos: [-0.9, 1.08, 0.55], look: [-0.92, 0.95, -1.4], fov: 28 }, b: { pos: [-0.9, 1.05, 0.2], look: [-0.92, 0.95, -1.4], fov: 28 },
+  { from: K.BERARTI, look: "seram", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: () => ({ nyala: true }) },
+  { from: K.MIC, look: "seram", a: { pos: [-0.9, 1.08, 0.55], look: [-0.92, 0.95, -1.4], fov: 28 }, b: { pos: [-0.9, 1.05, 0.2], look: [-0.92, 0.95, -1.4], fov: 28 },
     cast: () => ({}), props: () => ({ nyala: true }) },
   // (K.BUKAN16 .. K.ADA16: the call that went astray, full screen)
-  { from: K.ADA16, look: "dini", a: JAGA_CAM, b: push(JAGA_CAM, 0.965),
+  { from: K.ADA16, look: "seram", a: JAGA_CAM, b: push(JAGA_CAM, 0.965),
     cast: () => jaga("kaget", "kaget", "kaget", "cengo"), props: () => ({ nyala: true }) },
 
   // ===== Babak 4: the proof =====
-  { from: K.PAGAR, look: "dini", a: TRAIN, b: push(TRAIN, 0.97),
+  { from: K.PAGAR, look: "seram", a: TRAIN, b: push(TRAIN, 0.97),
     cast: (f, d) => { const p = KE_PAGAR(ease(seg(d, 0, 110))); return { apri: P(p, 1.15, "malas", { armL: CARRY, armR: CARRY }, { walk: d / 9, noProp: true }) }; },
     props: (f, d) => ({ nyala: true, speaker: bawa(KE_PAGAR(ease(seg(d, 0, 110))), 1.15) }) },
-  { from: K.PUTUS, look: "dini", a: GATE_IN, b: push(GATE_IN, 0.965),
+  { from: K.PUTUS, look: "seram", a: GATE_IN, b: push(GATE_IN, 0.965),
     cast: () => ({ apri: P([4.9, 0, 2.5], 0.9, "kaget", { armL: CARRY, armR: CARRY, headNod: 0.2 }, { noProp: true }) }),
     props: (f) => ({ nyala: Math.floor(f / 5) % 2 === 0, speaker: bawa([4.9, 0, 2.5], 0.9), gate: true }) },
-  { from: K.BALIK, look: "dini", a: TRAIN2, b: push(TRAIN2, 0.97),
+  { from: K.BALIK, look: "seram", a: TRAIN2, b: push(TRAIN2, 0.97),
     cast: (f, d) => {
       const at = (lag: number) => KE_PINTU(ease(seg(d - lag, 0, 84)));
       return {
@@ -202,13 +211,13 @@ const SHOTS: Shot[] = [
         adit: P(at(30), 3.0, "panik", { armL: { swing: 1.0, raise: 0.1, bend: 0.4 } }, { walk: d / 9 + 3, noProp: true }),
       };
     }, props: (f, d) => ({ nyala: true, speaker: bawa(KE_PINTU(ease(seg(d, 0, 84))), 3.0) }) },
-  { from: K.DALAM, look: "dini", a: DOOR_CAM, b: push(DOOR_CAM, 0.965),
+  { from: K.DALAM, look: "seram", a: DOOR_CAM, b: push(DOOR_CAM, 0.965),
     cast: () => ({ apri: P(DP[0], 2.6, "kaget", { armL: CARRY, armR: CARRY }, { noProp: true }), dina: P(DP[1], -2.6, "kaget"), isti: P(DP[2], 2.9, "senyum"), adit: P(DP[3], -2.9, "panik", {}, { noProp: true }) }),
     props: () => ({ nyala: true, speaker: bawa(DP[0], 2.6) }) },
-  { from: K.PINTU, look: "dini", a: around([4.55, 0, -2.6], -0.06, 9.6, 1.9, 1.4, 34), b: around([4.55, 0, -2.6], -0.06, 9.2, 1.9, 1.4, 34),
-    cast: (f, d) => { const t = d > 62 ? "melotot" : "kaget"; return { apri: P(DP[0], 0.5, t, { armL: CARRY, armR: CARRY, headTurn: 0.3 }, { noProp: true }), dina: P(DP[1], -0.5, t, { headTurn: -0.3 }), isti: P(DP[2], 0.3, t), adit: P(DP[3], -0.3, t, {}, { noProp: true }) }; },
+  { from: K.PINTU, look: "seram", a: around([4.55, 0, -2.6], -0.06, 9.6, 1.9, 1.4, 34), b: around([4.55, 0, -2.6], -0.06, 9.2, 1.9, 1.4, 34),
+    cast: (f, d) => { const t: Expr = d > 62 ? "ngeri" : "kaget", ti: Expr = d > 62 ? "melotot" : "kaget"; return { apri: P(DP[0], 0.5, t, { armL: CARRY, armR: CARRY, headTurn: 0.3 }, { noProp: true }), dina: P(DP[1], -0.5, t, { headTurn: -0.3 }), isti: P(DP[2], 0.3, ti), adit: P(DP[3], -0.3, t, {}, { noProp: true }) }; },
     props: () => ({ nyala: true, speaker: bawa(DP[0], 0.5) }) },
-  { from: K.BUKA, look: "dini", a: DOOR_CAM, b: push(DOOR_CAM, 0.965),
+  { from: K.BUKA, look: "seram", a: DOOR_CAM, b: push(DOOR_CAM, 0.965),
     cast: (f, d) => ({
       apri: P(DP[0], 2.6, "kaget", { armL: CARRY, armR: CARRY }, { noProp: true }), dina: P(DP[1], -2.6, "kaget"), isti: P(DP[2], 2.9, "kaget"), adit: P(DP[3], -2.9, "kaget", {}, { noProp: true }),
       ...(d > 24 ? { endang: P(PINTU, 0, "kaget", { armL: NEAR }, { noProp: true }) } : {}),
@@ -252,17 +261,17 @@ const SHOTS: Shot[] = [
   { from: K.TOMBOL, look: "pagi", a: SP_CU, b: push(SP_CU, 0.93), cast: () => ({}), props: (f) => ({ nyala: f < W("s2a29", "cuma") - 6 }) },
 
   // ===== the tail =====
-  { from: K.EKOR, look: "malam", a: two([3.9, 0, -3.0], [5.25, 0, -3.0], 8.8), b: push(two([3.9, 0, -3.0], [5.25, 0, -3.0], 8.8), 0.965),
+  { from: K.EKOR, look: "ekor", a: two([3.9, 0, -3.0], [5.25, 0, -3.0], 8.8), b: push(two([3.9, 0, -3.0], [5.25, 0, -3.0], 8.8), 0.965),
     cast: () => ({ apri: P([3.9, 0, -3.0], 0.75, "malas", { armL: { swing: 0.85, raise: 0, bend: 1.6 }, headTurn: 0.2 }), endang: P([5.25, 0, -3.0], -0.75, "senyum", { headTurn: -0.2 }) }),
     props: () => ({ speaker: null, door: 1 }) },
-  { from: K.IBU31, look: "malam", a: cu([5.25, 0, -3.0], -0.2, 5.5, 0.1), b: cu([5.25, 0, -3.0], -0.2, 5.25, 0.1),
+  { from: K.IBU31, look: "ekor", a: cu([5.25, 0, -3.0], -0.2, 5.5, 0.1), b: cu([5.25, 0, -3.0], -0.2, 5.25, 0.1),
     cast: (f) => ({ endang: P([5.25, 0, -3.0], -0.4, f < W("s2a31", "Ibu", 1) - 4 ? "malas" : "mewek", { headTilt: 0.05 }) }), props: () => ({ speaker: null, door: 1 }) },
   { from: K.NGAKAK, look: "kamar", a: FOTO_CAM, b: push(FOTO_CAM, 0.9), cast: () => ({}), props: () => ({ speaker: null }) },
-  { from: K.KOSINI, look: "malam", a: DOOR_CAM, b: push(DOOR_CAM, 0.97),
-    cast: () => ({ apri: P(DP[0], 0.3, "kosong", {}, { blink: 0 }), dina: P(DP[1], -0.3, "kosong", {}, { blink: 0 }), isti: P(DP[2], 0.2, "kosong", { armR: DOWN }, { blink: 0 }), adit: P(DP[3], -0.2, "melotot", {}, { blink: 0, noProp: true }) }),
-    props: () => ({ speaker: null, door: 1 }) },
-  { from: K.BISIK, look: "malam", a: cu(DP[3], -0.2, 5.4, 0.1, -0.35), b: cu(DP[3], -0.2, 5.0, 0.1, -0.35),
-    cast: () => ({ adit: P(DP[3], -0.2, "mewek", { armL: { swing: 1.0, raise: 0.1, bend: 2.0 } }, { noProp: true }) }), props: () => ({ speaker: null }) },
+  { from: K.KOSINI, look: "ekor", a: DOOR_CAM, b: push(DOOR_CAM, 0.97),
+    cast: () => ({ apri: P(DP[0], 0.3, "ngeri", {}, { blink: 0 }), dina: P(DP[1], -0.3, "ngeri", {}, { blink: 0 }), isti: P(DP[2], 0.2, "kosong", { armR: DOWN }, { blink: 0 }), adit: P(DP[3], -0.2, "melotot", {}, { blink: 0, noProp: true }) }),
+    props: () => ({ speaker: null, door: 1, emak: EMAK_PINTU }) },
+  { from: K.BISIK, look: "ekor", a: cu(DP[3], -0.2, 5.4, 0.1, -0.35), b: cu(DP[3], -0.2, 5.0, 0.1, -0.35),
+    cast: () => ({ adit: P(DP[3], -0.2, "mewek", { armL: { swing: 1.0, raise: 0.1, bend: 2.0 } }, { noProp: true }) }), props: () => ({ speaker: null, door: 1, emak: EMAK_PINTU }) },
 ];
 const shotAt = (f: number) => {
   let i = 0;
@@ -280,13 +289,18 @@ const teaAt = (f: number) => {
 };
 
 // ---------- looks ----------
-type Look = { bg: string; fog: [number, number]; key: [string, number, V3]; hemi: [string, string, number]; rim: [string, number]; lamp: number; teras: number; bloom: [number, number]; vig: string | null };
+type Look = { bg: string; fog: [number, number]; key: [string, number, V3]; hemi: [string, string, number]; rim: [string, number]; lamp: number; teras: number; bloom: [number, number]; vig: string | null; goyang?: number };
 const LOOKS: Record<LookName, Look> = {
   // two in the morning: nearly dark, and whatever light there is comes from the speaker
   dini: { bg: "#0a0e22", fog: [24, 60], key: ["#9fb0ff", 0.75, [-4, 7, 8]], hemi: ["#6f82e0", "#16182e", 0.62], rim: ["#7f95ff", 0.9], lamp: 4, teras: 1.6, bloom: [0.55, 0.8], vig: "6,8,24,0.62" },
   pagi: { bg: "#ffe3c4", fog: [24, 50], key: ["#ffe6c4", 2.2, [-6, 7, 8]], hemi: ["#fff4e6", "#d9b8c0", 1.15], rim: ["#ffd0b0", 0.9], lamp: 0, teras: 0, bloom: [0.28, 0.93], vig: null },
   malam: { bg: "#10152f", fog: [26, 62], key: ["#ffd9a8", 1.6, [4, 5.5, 9]], hemi: ["#8496f0", "#232040", 0.66], rim: ["#7f95ff", 1.2], lamp: 12, teras: 5, bloom: [0.4, 0.86], vig: "16,21,47,0.5" },
   kamar: { bg: "#2a1f2c", fog: [30, 70], key: ["#ffd9b0", 1.5, [3, 7, 8]], hemi: ["#e8c8d8", "#3a2c38", 0.75], rim: ["#7f95ff", 0.5], lamp: 0, teras: 0, bloom: [0.3, 0.9], vig: "30,16,30,0.45" },
+  // User, 19 Des 2026: "gelapin adegan seramnya". Until Bu Endang's door opens the night is this: the yard lamps nearly
+  // out, the fog close, the corners gone, the camera hand-held. "dini" is what is left once everybody knows what it was.
+  seram: { bg: "#05070f", fog: [15, 42], key: ["#8fa2ff", 0.46, [-4, 7, 8]], hemi: ["#5466c8", "#0b0c1a", 0.34], rim: ["#7f95ff", 1.15], lamp: 2.2, teras: 0.7, bloom: [0.7, 0.72], vig: "2,3,12,0.8", goyang: 1 },
+  // the tail: the porch at night, colder and dimmer than "malam"
+  ekor: { bg: "#0b0f24", fog: [22, 52], key: ["#ffd9a8", 1.05, [4, 5.5, 9]], hemi: ["#7384e0", "#161630", 0.5], rim: ["#7f95ff", 1.2], lamp: 7, teras: 2.6, bloom: [0.45, 0.82], vig: "8,10,30,0.66", goyang: 0.7 },
 };
 
 // ---------- 3D scene ----------
@@ -310,6 +324,7 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
     apri: new Warga(APRI), dina: new Warga({ ...DINA, prop: null }), endang: new Warga(BU_ENDANG), isti: new Warga(ISTI), adit: new Warga(ADIT),
     x1: new Warga(WARGA_GANG[1]), x2: new Warga(WARGA_GANG[0]),
   }) as Record<Who, Warga>, []);
+  const emak = useMemo(() => new Penampakan("emak"), []);
   const held = useMemo(() => {
     const hp = mkPhone("#e5487a");
     cast.endang.foreL.add(hp);
@@ -362,7 +377,8 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
   // ---- camera ----
   const b = s.b ?? s.a, e = ease(k);
   const pos = lerp3(s.a.pos, b.pos, e), look = lerp3(s.a.look, b.look, e);
-  const wx = s.wob ? Math.sin(f * 0.13) * 0.03 + Math.sin(f * 0.29) * 0.012 : 0, wy = s.wob ? Math.cos(f * 0.11) * 0.025 : 0;
+  const [gx, gy] = goyangKamera(f, L.goyang ?? 0.3);
+  const wx = gx + (s.wob ? Math.sin(f * 0.13) * 0.03 + Math.sin(f * 0.29) * 0.012 : 0), wy = gy + (s.wob ? Math.cos(f * 0.11) * 0.025 : 0);
   const cam = camera as THREE.PerspectiveCamera;
   cam.position.set(pos[0] + wx, pos[1] + wy, pos[2]);
   cam.fov = lerp(s.a.fov, b.fov, e);
@@ -377,8 +393,9 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
   world.sp.nyala.visible = nyala;
   world.sp.kresek.visible = !!pr.bag;
   // while it laughs, the speaker shivers
-  world.sp.g.rotation.z = nyala && s.look === "dini" ? Math.sin(f * 1.9) * 0.05 : 0;
-  lights.biru.intensity = nyala && s.look !== "pagi" ? 2.6 + Math.sin(f * 0.8) * 0.5 : 0;
+  world.sp.g.rotation.z = nyala && (s.look === "dini" || s.look === "seram") ? Math.sin(f * 1.9) * 0.05 : 0;
+  // (in the dark look the speaker is the light on their faces, from below)
+  lights.biru.intensity = nyala && s.look !== "pagi" ? (s.look === "seram" ? 5.2 : 2.6) + Math.sin(f * 0.8) * 0.5 : 0;
   if (sp) lights.biru.position.set(sp[0], sp[1] + 0.35, sp[2] + 0.5);
   world.terpal.visible = !!pr.terpal;
   world.gateL.rotation.y = pr.gate ? 1.3 : 0;
@@ -389,8 +406,12 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
   lights.layar.intensity = pr.hp && en && s.look !== "pagi" ? 1.1 : 0;
   if (en) lights.layar.position.set(en.pos[0] + 0.2, 1.5, en.pos[2] + 0.9);
   world.kamar.baling.rotation.z = f * 0.9;
+  emak.root.visible = !!pr.emak;
+  if (pr.emak) { emak.root.position.set(...pr.emak.at); emak.root.rotation.y = pr.emak.turn ?? 0; emak.setRaut("senyum"); emak.setPose(f / 30, { toleh: pr.emak.toleh ?? 0, melayang: 0.2 }); }
 
   // ---- cast ----
+  const lalu: (Stage | undefined)[] = [];
+  const dulu = (j: number) => (lalu[j] ??= s.cast(f - j, d - j, seg(f - j, s.from, s.from + d / Math.max(k, 1e-6))));
   WHO.forEach((who, i) => {
     const w = cast[who];
     const a = stage[who];
@@ -401,10 +422,13 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
     if (who === "apri") def.armR = CUP;
     if (who === "endang") { def.armR = REST; if (pr.hp) def.armL = PHONE; }
     if (who === "isti") def.armR = FILM;
-    const pose: Pose = { ...base, ...def, ...a.pose, turn: a.turn ?? 0 };
+    const { pose, dx } = hidup({ ...base, ...def, ...a.pose, turn: a.turn ?? 0 }, {
+      f, seed: i * 1.7, expr: a.expr, ...sejakGanti((j) => dulu(j)[who]?.expr, d, a.expr), bicara: bicaraAt(talking, who, f),
+      jalan: a.walk !== undefined, tanganL: !!(a.pose?.armL ?? def.armL), tanganR: !!(a.pose?.armR ?? def.armR) || !a.noProp,
+    });
     w.root.rotation.set(0, 0, 0);
     w.setPose(pose);
-    w.root.position.set(...a.pos);
+    w.root.position.set(a.pos[0] + dx, a.pos[1], a.pos[2]);
     w.handR.visible = !a.noProp;
     w.setFace(a.expr, talking(who, f), a.blink ?? (a.expr === "terpesona" || a.expr === "ketawa" ? 0 : blinkAt(f, i)));
     if (who === "apri") w.setTea(teaAt(f));
@@ -416,6 +440,7 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
     <>
       <primitive object={lights.g} dispose={null} />
       <primitive object={world.g} dispose={null} />
+      <primitive object={emak.root} dispose={null} />
       {WHO.map((who) => <primitive key={who} object={cast[who].root} dispose={null} />)}
       <EffectComposer multisampling={4}>
         <primitive object={fx.bloom} dispose={null} />
@@ -427,10 +452,11 @@ const Scene: React.FC<{ f: number }> = ({ f }) => {
 
 // ---------- audio ----------
 const sfx = (name: string) => staticFile(`sfx/kos/${name}.wav`);
-/** the laugh: [frame, file, volume, how many frames of it]. Chosen by the user from an audition clip (18 Des 2026). */
+/** the laugh: [frame, file, volume, how many frames of it]. Chosen by the user from an audition clip (18 Des 2026).
+ *  While nobody knows what it is, it rings in an empty yard ("_gema": same laugh, same pitch, a room around it). */
 const TAWA: [number, string, number, number][] = [
-  [0, "tawa_bayi_speaker", 0.55, 120], [K.MASIH + 4, "tawa_bayi_speaker", 0.6, 60], [W("s2a11", "dia") - 8, "tawa_bayi_speaker", 0.6, 80],
-  [K.TERIAK + 30, "tawa_bayi_speaker", 0.8, 56], [K.LAGI + 34, "tawa_bayi_speaker", 1.0, 70], [K.DUA13 - 2, "tawa_bayi_speaker", 0.5, 100], [K.DUA13 + 6, "tawa_nenek_speaker", 0.22, 90],
+  [0, "tawa_bayi_gema", 0.55, 140], [K.MASIH + 4, "tawa_bayi_gema", 0.6, 80], [W("s2a11", "dia") - 8, "tawa_bayi_gema", 0.6, 100],
+  [K.TERIAK + 30, "tawa_bayi_gema", 0.8, 76], [K.LAGI + 34, "tawa_bayi_gema", 1.0, 90], [K.DUA13 - 2, "tawa_bayi_gema", 0.5, 110], [K.DUA13 + 6, "tawa_nenek_gema", 0.24, 110],
   [K.BERARTI + 6, "tawa_bayi_speaker", 0.5, 56], [K.PAGAR + 20, "tawa_bayi_speaker", 0.4, 80],
   // at the gate it breaks up
   [K.PUTUS + 4, "tawa_bayi_speaker", 0.45, 8], [K.PUTUS + 20, "tawa_bayi_speaker", 0.4, 6], [K.PUTUS + 38, "tawa_bayi_speaker", 0.4, 7],
@@ -438,23 +464,32 @@ const TAWA: [number, string, number, number][] = [
   // Bluetooth off: now it comes out of her phone
   [K.DENGER + 28, "tawa_bayi", 0.6, 110],
   // the photo
-  [K.NGAKAK + 30, "tawa_nenek", 0.16, 70],
+  [K.NGAKAK + 30, "tawa_nenek_gema", 0.2, 110],
 ];
+// User, 19 Des 2026: "kurang mencekam suasananya. sound effectnya terlalu ceria buat cerita horror."
+// So until the door opens nothing here is funny: no pop, ding, boing, womp or buzzer. The dark set comes from
+// tools/sfx_seram.py. The old comedy sounds return only after the oddity is explained, and sparingly.
 const SFX: [number, string, number][] = [
-  [0, "thud", 0.4], [K.JAM2, "tit", 0.35], [K.DICABUT + 8, "pop", 0.35], [K.MASIH, "dug", 0.4], [K.BAYI, "womp", 0.3],
-  [K.TUTUP + 4, "whoosh", 0.25], [W("s2a03", "Kedai") - 2, "dug", 0.3], [W("s2a03", "Tutup") - 2, "dug", 0.4], [K.JADI + 10, "whoosh", 0.4], [K.JADI + 24, "thud", 0.5], [K.ADIT5, "whoosh", 0.3],
-  [K.SEHARI + 4, "notif", 0.4], [K.SEHARI + 16, "pop", 0.22], [K.SEHARI + 28, "pop", 0.22], [K.FOTO + 20, "tit", 0.35], [K.FOTO + 26, "ding", 0.3], [K.BARU + 20, "srooot", 0.35],
-  [K.BENERIN + 20, "boing", 0.25], [K.NANTI + 40, "tetot", 0.25],
-  [K.STRUK + 6, "scratch", 0.2], [K.CATAT, "whoosh", 0.25], [K.CATAT + 12, "pop", 0.3], [K.CATAT + 26, "pop", 0.3], [K.CATAT + 40, "pop", 0.3], [K.HANTU + 50, "boing", 0.25],
-  [K.MALAM4, "whoosh", 0.2], [K.MALAM4 + 30, "tit", 0.3], [K.MALAM4 + 50, "tit", 0.3], [W("s2a11", "dia") - 10, "ding", 0.3],
-  [K.TERIAK + 6, "sting", 0.3], [K.LAGI + 6, "dug", 0.4], [K.NGGAK14 + 40, "tetot", 0.25], [K.BENTAR + 60, "ding", 0.4], [K.MIC + 6, "pop", 0.35], [K.BUKAN16, "whoosh", 0.25], [K.BUKAN16 + 20, "tit", 0.35],
-  [K.PAGAR, "riser", 0.3], [K.PUTUS + 2, "scratch", 0.3], [K.BALIK + 46, "chime", 0.3], [K.DALAM, "dug", 0.35], [K.PINTU + 4, "whoosh", 0.2],
-  [K.BUKA + 14, "creak", 0.4], [K.KELUAR + 30, "ding", 0.4], [K.KILAS, "whoosh", 0.3], [K.SEJAK + 96, "tit", 0.45], [K.SEJAK + 100, "ding", 0.3],
-  [K.SORE, "whoosh", 0.25], [K.SORE + 10, "pop", 0.3], [K.SORE + 40, "pop", 0.3], [K.TANPA, "womp", 0.3], [K.GANTI, "ding", 0.45], [K.RALAT, "whoosh", 0.3],
-  [K.MATIIN, "whoosh", 0.25], [K.MATIIN + 34, "tit", 0.45], [K.DENGER + 24, "chime", 0.4], [K.DINA27 + 4, "whoosh", 0.25], [W("s2a27", "Kedai") - 2, "dug", 0.3], [W("s2a27", "Buka") - 2, "dug", 0.4],
-  [K.JATAH + 40, "kaching", 0.4], [K.PAGI29, "whoosh", 0.3], [K.PAGI29 + 10, "chime", 0.4], [W("s2a29", "cuma") - 6, "tit", 0.45], [W("s2a29", "cuma") - 2, "pop", 0.3],
-  [K.EKOR, "whoosh", 0.2], [K.NGAKAK, "dug", 0.4], [K.KOSINI + 6, "srooot", 0.3], [K.BISIK + 4, "tetot", 0.2],
-  [K.END, "sting", 0.4], [K.END + 10, "pop", 0.35], [K.END + 24, "ding", 0.4],
+  // the oddity
+  [0, "jreng", 0.45], [K.JAM2, "tit", 0.3], [K.DICABUT + 8, "tik", 0.45], [K.MASIH, "dentum", 0.45], [K.BAYI, "lonceng", 0.3],
+  [K.TUTUP + 4, "hembus", 0.3], [W("s2a03", "Kedai") - 2, "gedor", 0.45], [W("s2a03", "Tutup") - 2, "gedor", 0.6], [K.JADI + 10, "hembus", 0.4], [K.JADI + 24, "dentum", 0.4], [K.ADIT5, "gesek", 0.2],
+  [K.SEHARI + 4, "notif", 0.35], [K.SEHARI + 16, "tik", 0.25], [K.SEHARI + 28, "tik", 0.25], [K.FOTO + 20, "tit", 0.3], [K.FOTO + 26, "tik", 0.35], [K.BARU + 20, "srooot", 0.3],
+  // the receipt and the watch
+  [K.STRUK + 6, "scratch", 0.2], [K.CATAT, "hembus", 0.2], [K.CATAT + 12, "tik", 0.35], [K.CATAT + 26, "tik", 0.35], [K.CATAT + 40, "tik", 0.35], [K.HANTU + 50, "denting", 0.25],
+  [K.MALAM4, "balik", 0.3], [K.MALAM4 + 30, "tit", 0.3], [K.MALAM4 + 50, "tit", 0.3], [W("s2a11", "dia") - 10, "jreng", 0.4],
+  [K.TERIAK + 6, "gesek", 0.25], [K.LAGI + 6, "dentum", 0.45], [K.DUA13 + 40, "bisik", 0.22], [K.NGGAK14 + 40, "lonceng", 0.22],
+  [K.BENTAR + 60, "denting", 0.35], [K.MIC + 6, "tik", 0.45], [K.BUKAN16, "hembus", 0.25], [K.BUKAN16 + 20, "tit", 0.3],
+  // the walk
+  [K.PAGAR, "balik", 0.3], [K.PUTUS + 2, "statik", 0.3], [K.PUTUS + 18, "statik", 0.25], [K.BALIK + 46, "denting", 0.3], [K.DALAM, "dentum", 0.4], [K.PINTU + 4, "hembus", 0.2],
+  [K.BUKA + 14, "creak", 0.45],
+  // explained: the old sounds may come back
+  [K.KELUAR + 30, "ding", 0.3], [K.KILAS, "whoosh", 0.25], [K.SEJAK + 96, "tit", 0.4], [K.SEJAK + 100, "ding", 0.25],
+  [K.SORE, "hembus", 0.2], [K.SORE + 10, "tik", 0.3], [K.SORE + 40, "tik", 0.3], [K.GANTI, "ding", 0.35], [K.RALAT, "whoosh", 0.25],
+  [K.MATIIN, "whoosh", 0.2], [K.MATIIN + 34, "tit", 0.4], [K.DENGER + 24, "chime", 0.3], [K.DINA27 + 4, "whoosh", 0.2], [W("s2a27", "Kedai") - 2, "dug", 0.3], [W("s2a27", "Buka") - 2, "dug", 0.4],
+  [K.JATAH + 40, "kaching", 0.3], [K.PAGI29, "whoosh", 0.25], [K.PAGI29 + 10, "chime", 0.3], [W("s2a29", "cuma") - 6, "tit", 0.4], [W("s2a29", "cuma") - 2, "tik", 0.35],
+  // the tail: the one thing nobody explains
+  [K.EKOR, "hembus", 0.25], [K.NGAKAK, "lonceng", 0.4], [K.NGAKAK + 4, "dentum", 0.3], [K.KOSINI + 6, "srooot", 0.22],
+  [K.END, "dentum", 0.45], [K.END + 24, "denting", 0.3],
 ];
 /** crickets at night, birds by day */
 const BEDS = (() => {
@@ -467,20 +502,26 @@ const BEDS = (() => {
   });
   return out.filter((b) => b.name);
 })();
-// Music follows the act (user note after S1 Ep 8). Kept low so the laugh is always heard on its own.
-//   the oddity: nothing but crickets and the laugh · the kedai shut: sad keys · the receipt and the watch: sneaky pizzicato ·
-//   the walk: tension · her room: warm pad · "ralat" to the reopening: the win loop · the tail: silence
+// Music follows the act (user note after S1 Ep 8), and since 19 Des 2026 it is dark until the door opens.
+//   the oddity: a low drone and a music box out of tune · the kedai shut: heartbeat · the receipt: a clock and a slow bass ·
+//   the fourth night: drone and wind · the walk: heartbeat, cut when the door creaks · her room: warm pad ·
+//   after the truth: a calm pad (the cheerful pluck loop is gone) · the tail: the drone, then the music box alone
 const MUSIC: [number, number, string, number][] = [
-  [K.TUTUP, K.ADIT5, "tegang", 0.16],
+  [0, K.TUTUP, "seram", 0.2], [0, K.TUTUP, "kotakmusik", 0.1],
+  [K.TUTUP, K.ADIT5, "cekam", 0.22],
+  [K.ADIT5, K.SEHARI, "seram", 0.16],
   [K.SEHARI, K.BENERIN, "sedih", 0.16],
-  [K.STRUK, K.MALAM4, "misteri", 0.28],
-  [K.BENTAR, K.PAGAR, "misteri", 0.26],
-  [K.PAGAR, K.PINTU, "tegang", 0.18],
-  [K.KILAS, K.SEJAK, "bgm", 0.12],
+  [K.STRUK, K.MALAM4, "selidik", 0.24],
+  [K.MALAM4, K.BENTAR, "seram", 0.22], [K.MALAM4, K.BENTAR, "angin", 0.16],
+  [K.BENTAR, K.PAGAR, "selidik", 0.24],
+  [K.PAGAR, K.BUKA + 14, "cekam", 0.26],
+  [K.KILAS, K.SEJAK, "lega", 0.11],
   [K.JAUH, K.GUYS, "love", 0.2],
-  [K.RALAT, K.MATIIN, "menang", 0.13],
+  [K.RALAT, K.MATIIN, "lega", 0.13],
   [K.DENGER, K.DINA27, "love", 0.18],
-  [K.DINA27, K.EKOR, "menang", 0.13],
+  [K.DINA27, K.EKOR, "lega", 0.13],
+  [K.EKOR, K.NGAKAK, "seram", 0.14],
+  [K.NGAKAK, K.END, "kotakmusik", 0.16],
 ];
 
 export const KosS2Ep1: React.FC = () => {
@@ -512,7 +553,7 @@ export const KosS2Ep1: React.FC = () => {
         </Sequence>
       ))}
       {SFX.map(([at, name, v], i) => (
-        <Sequence key={i} from={Math.max(0, at)} durationInFrames={90}>
+        <Sequence key={i} from={Math.max(0, at)} durationInFrames={150}>
           <Audio src={sfx(name)} volume={v} />
         </Sequence>
       ))}
@@ -521,8 +562,8 @@ export const KosS2Ep1: React.FC = () => {
           <Audio src={sfx(b.name)} loop volume={vol(b.name === "burung" ? 0.2 : 0.22, b.to - b.from, 8, 8)} />
         </Sequence>
       ))}
-      {MUSIC.map(([from, to, name, v]) => (
-        <Sequence key={from} from={from} durationInFrames={to - from}>
+      {MUSIC.map(([from, to, name, v], i) => (
+        <Sequence key={`m${i}`} from={from} durationInFrames={to - from}>
           <Audio src={sfx(name)} loop volume={vol(v, to - from)} />
         </Sequence>
       ))}

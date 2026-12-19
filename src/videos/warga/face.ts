@@ -4,9 +4,18 @@ import * as THREE from "three";
 
 export type Expr = "netral" | "senyum" | "ketawa" | "kaget" | "sedih" | "kesal" | "malas" | "licik" | "panik" | "nangis" | "terpesona"
   // the loud ones (17 Des 2026, user: "ekspresi lucu gitu"): for one beat of a gag, not for whole scenes
-  | "melotot" | "kosong" | "pusing" | "duit" | "ngamuk" | "mewek" | "sinis" | "ngakak" | "malu" | "cengo";
+  | "melotot" | "kosong" | "pusing" | "duit" | "ngamuk" | "mewek" | "sinis" | "ngakak" | "malu" | "cengo"
+  // real fear (19 Des 2026, user about Season 2: "tambahin ekspresi takutnya"). The loud ones above read as a joke;
+  // these are for the stretch of an episode where nobody knows yet what the thing is.
+  //   ngeri = dread: pinpoint pupils, a shadow over the top of the face, a mouth that will not hold still
+  //   lirik / lirikKiri = a wary glance to screen-right / screen-left, head not turning
+  //   teriak = a scream with the eyes screwed shut
+  | "ngeri" | "lirik" | "lirikKiri" | "teriak";
 export const EXPRS: Expr[] = ["netral", "senyum", "ketawa", "kaget", "sedih", "kesal", "malas", "licik", "panik", "nangis"];
 export const EXPRS_LUCU: Expr[] = ["melotot", "kosong", "pusing", "duit", "ngamuk", "mewek", "sinis", "ngakak", "malu", "cengo"];
+export const EXPRS_TAKUT: Expr[] = ["ngeri", "lirik", "lirikKiri", "teriak"];
+/** how much bigger than the authored size each fear face is drawn (they have to read in a dark wide shot) */
+const BESAR_TAKUT: Partial<Record<Expr, number>> = { ngeri: 1.36, lirik: 1.28, lirikKiri: 1.28, teriak: 1.42 };
 
 export type FaceExtras = {
   bags?: boolean;      // kantong mata (begadang)
@@ -23,11 +32,14 @@ export type FaceSpec = { skin: string; brow: string; extras?: FaceExtras };
 const S = 512;
 const INK = "#2b1b17";
 
-type EyeKind = "open" | "happy" | "shut" | "half" | "wide" | "dot" | "sideways" | "heart" | "huge" | "blank" | "spiral" | "coin" | "angry" | "watery" | "line" | "cross" | "tiny";
-type MouthKind = "smile" | "flat" | "open" | "o" | "frown" | "smirk" | "wavy" | "grin" | "wail" | "talk" | "gape" | "teeth" | "laugh" | "tiny" | "drool";
+type EyeKind = "open" | "happy" | "shut" | "half" | "wide" | "dot" | "sideways" | "heart" | "huge" | "blank" | "spiral" | "coin" | "angry" | "watery" | "line" | "cross" | "tiny"
+  | "takut" | "lirikKa" | "lirikKi";
+type MouthKind = "smile" | "flat" | "open" | "o" | "frown" | "smirk" | "wavy" | "grin" | "wail" | "talk" | "gape" | "teeth" | "laugh" | "tiny" | "drool"
+  | "gemetar" | "jerit";
 /** marks drawn over the face: gloom = blue lines down the forehead, vein = the anger cross, pale = colour drained,
- *  hatch = embarrassed scribble on the cheeks, joy = tears of laughter flying off */
-type Mark = "gloom" | "vein" | "pale" | "hatch" | "joy";
+ *  hatch = embarrassed scribble on the cheeks, joy = tears of laughter flying off,
+ *  bayang = the horror shade: a cold shadow from the hairline down to the eyes, drawn UNDER the eyes so the whites stay white */
+type Mark = "gloom" | "vein" | "pale" | "hatch" | "joy" | "bayang";
 
 const LOOK: Record<Expr, { eye: EyeKind; brow: number; browY: number; mouth: MouthKind; tears?: boolean; sweat?: boolean; blush?: number; marks?: Mark[] }> = {
   //            brow: + = inner end raised (sad/worried), - = inner end lowered (angry)
@@ -52,6 +64,10 @@ const LOOK: Record<Expr, { eye: EyeKind; brow: number; browY: number; mouth: Mou
   ngakak: { eye: "cross", brow: 0.2, browY: 0.06, mouth: "laugh", blush: 1.6, marks: ["joy"] },
   malu: { eye: "shut", brow: 0.5, browY: 0.02, mouth: "wavy", blush: 2.3, marks: ["hatch"] },
   cengo: { eye: "tiny", brow: 0.15, browY: 0.08, mouth: "drool", blush: 0.8 },
+  ngeri: { eye: "takut", brow: 0.8, browY: 0.085, mouth: "gemetar", blush: 0, sweat: true, marks: ["bayang"] },
+  lirik: { eye: "lirikKa", brow: 0.3, browY: 0.035, mouth: "tiny", blush: 0.5, sweat: true },
+  lirikKiri: { eye: "lirikKi", brow: 0.3, browY: 0.035, mouth: "tiny", blush: 0.5, sweat: true },
+  teriak: { eye: "cross", brow: 0.85, browY: 0.1, mouth: "jerit", blush: 0, marks: ["bayang", "joy"] },
 };
 
 function eye(g: CanvasRenderingContext2D, x: number, y: number, kind: EyeKind, side: number, blink: number, lashes: boolean, sparkle = false) {
@@ -132,6 +148,24 @@ function eye(g: CanvasRenderingContext2D, x: number, y: number, kind: EyeKind, s
     g.lineWidth = 11; g.beginPath(); g.moveTo(side * -24, -18); g.lineTo(side * 14, 0); g.lineTo(side * -24, 18); g.stroke();
   } else if (kind === "tiny") {
     g.beginPath(); g.arc(side * 8, 0, 7, 0, Math.PI * 2); g.fill();
+  } else if (kind === "takut") {
+    // wide and white, the iris shrunk to a ring round a pinpoint, the lower lid pulled tight
+    g.fillStyle = "#fff"; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(0, 0, 31, 37, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.arc(side * -2, -2, 12, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(side * -2, -2, 6, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 4; g.beginPath(); g.arc(0, 30, 26, Math.PI * 0.28, Math.PI * 0.72); g.stroke();
+  } else if (kind === "lirikKa" || kind === "lirikKi") {
+    // both pupils hard over to one side, the lid a little down: watching something without turning the head
+    const dir = kind === "lirikKa" ? 1 : -1;
+    g.fillStyle = "#fff"; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(0, 0, 29, 33, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.ellipse(dir * 15, 3, 11, 13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(dir * 15 + 4, -2, 3.5, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = "destination-out";
+    g.beginPath(); g.rect(-36, -42, 72, 26); g.fill();
+    g.globalCompositeOperation = "source-over";
+    g.strokeStyle = INK; g.lineWidth = 8; g.beginPath(); g.moveTo(-31, -15); g.lineTo(31, -15); g.stroke();
   } else if (kind === "happy") {
     g.lineWidth = 11; g.beginPath(); g.arc(0, 10, 20, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
   } else if (kind === "shut") {
@@ -181,6 +215,30 @@ function mouth(g: CanvasRenderingContext2D, kind: MouthKind, lip: string | undef
       break;
     }
     case "tiny": g.beginPath(); g.moveTo(x - 7, y + 4); g.lineTo(x + 7, y + 4); g.stroke(); break;
+    // a mouth that cannot hold its shape: both lips a ragged line, teeth just showing
+    case "gemetar": {
+      const path = () => {
+        g.beginPath(); g.moveTo(x - 36, y + 4);
+        for (let i = 1; i <= 8; i++) g.lineTo(x - 36 + i * 9, y - 4 + (i % 2 ? -6 : 3));
+        for (let i = 7; i >= 0; i--) g.lineTo(x - 36 + i * 9, y + 22 + (i % 2 ? 7 : -2));
+        g.closePath();
+      };
+      g.fillStyle = "#5a1f22"; path(); g.fill();
+      g.save(); path(); g.clip(); g.fillStyle = "#fff"; g.fillRect(x - 40, y - 12, 80, 13); g.restore();
+      g.strokeStyle = INK; g.lineWidth = 6; path(); g.stroke();
+      break;
+    }
+    // a scream: tall, top teeth, the tongue far down
+    case "jerit": {
+      const path = () => { g.beginPath(); g.moveTo(x - 38, y - 22); g.quadraticCurveTo(x, y - 34, x + 38, y - 22); g.quadraticCurveTo(x + 44, y + 74, x, y + 82); g.quadraticCurveTo(x - 44, y + 74, x - 38, y - 22); g.closePath(); };
+      g.fillStyle = "#4a161a"; path(); g.fill();
+      g.save(); path(); g.clip();
+      g.fillStyle = "#e46a72"; g.beginPath(); g.ellipse(x, y + 66, 26, 18, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fff"; g.fillRect(x - 44, y - 36, 88, 24);
+      g.restore();
+      g.strokeStyle = INK; g.lineWidth = 7; path(); g.stroke();
+      break;
+    }
     case "drool": {
       cave(() => { g.beginPath(); g.ellipse(x, y + 6, 20, 15, 0, 0, Math.PI * 2); });
       g.fillStyle = "rgba(150,205,245,0.95)"; g.beginPath(); g.roundRect(x + 8, y + 14, 10, 44, 5); g.fill();
@@ -216,7 +274,7 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   g.fillStyle = spec.skin; g.fillRect(0, 0, S, S);
   // features are authored around (256,255); enlarge 1.2x and sit them a little lower on the pillow
   // (the loud expressions are drawn a size bigger still: they have to read in a wide shot)
-  const big = EXPRS_LUCU.includes(st.expr) ? 1.42 : 1.2;
+  const big = EXPRS_LUCU.includes(st.expr) ? 1.42 : BESAR_TAKUT[st.expr] ?? 1.2;
   g.translate(256, 280); g.scale(big, big); g.translate(-256, -255);
   // blush
   g.fillStyle = "rgba(240,110,120,0.32)";
@@ -224,6 +282,15 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   g.beginPath(); g.ellipse(160, 305, 34 * bl, 20 * bl, 0, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.ellipse(352, 305, 34 * bl, 20 * bl, 0, 0, Math.PI * 2); g.fill();
   if (ex.freckles) { g.fillStyle = "rgba(120,70,40,0.5)"; for (const [fx, fy] of [[150, 290], [168, 300], [140, 304], [362, 290], [344, 300], [372, 304]]) { g.beginPath(); g.arc(fx, fy, 4, 0, Math.PI * 2); g.fill(); } }
+  if (L.marks?.includes("bayang")) {
+    g.save(); g.resetTransform();
+    const gr = g.createLinearGradient(0, S * 0.1, 0, S * 0.66);
+    // (lighter under a scream: its eyes are only two ink strokes and must not drown, least of all on dark skin at night)
+    const k = st.expr === "teriak" ? 0.55 : 1;
+    gr.addColorStop(0, `rgba(34,42,104,${0.52 * k})`); gr.addColorStop(0.55, `rgba(40,50,116,${0.32 * k})`); gr.addColorStop(1, "rgba(40,50,116,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    g.restore();
+  }
   // eyes on a transparent layer so the "half" lid cut doesn't punch through the skin
   const ey = 250, exL = 196, exR = 316;
   const layer = document.createElement("canvas"); layer.width = S; layer.height = S;
@@ -238,7 +305,7 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
   }
   // eye bags only under an eye that is actually open: under a shut, flat or blanked-out eye the two arcs read as a
   // second pair of eyes (user, 17 Des 2026: "ada yg dobel dobel mukanya")
-  if (ex.bags && !blink && (L.eye === "open" || L.eye === "half" || L.eye === "sideways" || L.eye === "dot" || L.eye === "wide")) {
+  if (ex.bags && !blink && (L.eye === "open" || L.eye === "half" || L.eye === "sideways" || L.eye === "dot" || L.eye === "wide" || L.eye === "takut" || L.eye === "lirikKa" || L.eye === "lirikKi")) {
     g.strokeStyle = "rgba(90,60,80,0.55)"; g.lineWidth = 5; g.lineCap = "round";
     for (const x of [exL, exR]) { g.beginPath(); g.arc(x, ey + 22, 20, Math.PI * 0.25, Math.PI * 0.75); g.stroke(); }
   }
@@ -259,7 +326,7 @@ export function faceTexture(spec: FaceSpec, st: FaceState): THREE.CanvasTexture 
     g.bezierCurveTo(S / 2 + 70, 300, S / 2 + 30, 290, S / 2, 302);
     g.fill();
   }
-  const keep: MouthKind[] = ["open", "wail", "gape", "teeth", "laugh"];
+  const keep: MouthKind[] = ["open", "wail", "gape", "teeth", "laugh", "jerit"];
   mouth(g, st.talk ? (keep.includes(L.mouth) ? L.mouth : "talk") : L.mouth, ex.lipstick);
   if (ex.plester) {
     g.save(); g.translate(355, 280); g.rotate(-0.5);

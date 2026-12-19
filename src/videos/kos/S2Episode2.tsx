@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { ADIT, APRI, BU_ENDANG, DINA, ISTI, WARGA_GANG } from "../warga/cast";
 import { Expr } from "../warga/face";
+import { Penampakan } from "../warga/penampakan";
 import { ArmPose, Pose } from "../warga/rig";
 import { buildKos } from "./set";
 import { buildBoard } from "./EpisodeV3";
@@ -22,13 +23,16 @@ import { Overlays } from "./S2Episode2UI";
 export const KOS_S2EP2_FRAMES = TOTAL;
 
 type Who = "apri" | "dina" | "endang" | "isti" | "adit" | "x1";
-type LookName = "sore" | "pagi" | "kamar" | "kamarSore" | "kamarMalam" | "emak";
+type LookName = "sore" | "pagi" | "kamar" | "kamarSore" | "kamarMalam" | "emak" | "kamarSeram" | "kamarEkor";
 /** wajah: stage of the stain (0 = painted over). tetes: how far the drop has run from each eye, 0..1. belakang: false
  *  hides the back wall for shots that look back at the people. pot: where the orchid stands. air / airMerah: puddle size. */
 type Pr = {
   wajah?: 0 | 1 | 2 | 3; plastik?: number; embun?: boolean; buka?: boolean; tetes?: [number, number]; merah?: boolean; belakang?: boolean;
   papan?: "cat" | "lunas"; gate?: boolean; pot?: V3; air?: number; airMerah?: number; tambal?: boolean;
   apri?: "botol"; dina?: "plastik"; endang?: "gayung"; adit?: "botol" | "gayung";
+  /** the old woman of the tail, standing somewhere behind the living. Nobody in the scene ever looks at her
+   *  (user, 19 Des 2026: "remake ep 1-2 juga", after choosing a real apparition for Ep 3) */
+  emak?: { at: V3; turn?: number; toleh?: number; tunduk?: number };
 };
 
 // ---------- places ----------
@@ -106,20 +110,20 @@ const BELAKANG = { belakang: false } as const;
 
 const SHOTS: Sh[] = [
   // ===== Babak 1: the oddity =====
-  { from: 0, look: "kamarSore", a: HOOK, b: push(HOOK, 0.97),
-    cast: () => ({ apri: P(rp(1.2, -0.62, -1.5), 0.1, "kosong", { armL: HUG, headNod: 0.1 }, { sit: 1.45, blink: 0 }) }),
+  { from: 0, look: "kamarSeram", a: HOOK, b: push(HOOK, 0.97),
+    cast: () => ({ apri: P(rp(1.2, -0.62, -1.5), 0.1, "ngeri", { armL: HUG, headNod: 0.1 }, { sit: 1.45, blink: 0 }) }),
     props: (f) => ({ tetes: [0.25 + 0.75 * seg(f, 0, 86), 0] }) },
-  { from: K.JAM5, look: "kamarSore", a: MATA, b: push(MATA, 0.92), cast: () => ({}),
+  { from: K.JAM5, look: "kamarSeram", a: MATA, b: push(MATA, 0.92), cast: () => ({}),
     props: (f, d) => ({ tetes: [seg(d, 0, 70), seg(d, 40, 110) * 0.6] }) },
   // (K.SENIN .. K.ADIT3: three photos, full screen)
-  { from: K.SENIN, look: "kamarSore", a: WJ, cast: () => ({}) },
+  { from: K.SENIN, look: "kamarSeram", a: WJ, cast: () => ({}) },
   { from: K.ADIT3, look: "sore", a: GATE_CAM, cast: aditGate("melotot"), props: () => ({ gate: true }) },
-  { from: K.GANTI4, look: "kamarSore", a: DUO, b: push(DUO, 0.965),
+  { from: K.GANTI4, look: "kamarSeram", a: DUO, b: push(DUO, 0.965),
     cast: (f, d) => ({
       apri: P(AL, 0.6, "panik", { headTurn: 0.25 }),
       endang: P(ER, -0.5, f < W("s2b04", "Ganti") - 4 ? "kesal" : "ngamuk", { armR: mixArm(REST, { swing: 1.2, raise: -0.5, bend: 0.2 }, ease(seg(d, 2, 16))), headTurn: -0.25, leanFwd: 0.05 }),
     }) },
-  { from: K.KATANYA, look: "kamarSore", a: JEMUR, b: push(JEMUR, 0.95),
+  { from: K.KATANYA, look: "kamarSeram", a: JEMUR, b: push(JEMUR, 0.95),
     cast: () => ({ apri: P(rp(0.95, 0, -0.9), 0.3, "sedih", { headTurn: -0.2, headNod: 0.1 }) }) },
   { from: K.SEBULAN, look: "sore", a: BOARD_CAM, b: push(BOARD_CAM, 0.965),
     cast: (f) => ({ endang: P(EB, 0.85, "licik", { armL: { ...BOARD, bend: 0.2 + Math.sin(f * 0.5) * 0.06 }, headNod: -0.12, headTurn: 0.3 }) }),
@@ -130,8 +134,8 @@ const SHOTS: Sh[] = [
   { from: K.TIDUR, look: "kamarMalam", a: { pos: rp(0.3, 1.5, 3.8), look: rp(0.3, 1.35, -2.9), fov: 34 }, b: { pos: rp(0.3, 1.5, 3.5), look: rp(0.3, 1.35, -2.9), fov: 34 },
     cast: () => ({ apri: P(rp(-0.05, -0.55, -1.0), Math.PI, "netral", { armL: HUG, armR: HUG }, { sit: 1.45, noProp: true }) }) },
   { from: K.MUNGGUNG, look: "kamarMalam", a: { pos: rp(0.3, 1.5, 3.5), look: rp(0.3, 1.35, -2.9), fov: 34 }, b: { pos: rp(0.3, 1.5, 3.1), look: rp(0.3, 1.35, -2.9), fov: 34 },
-    cast: (f, d) => ({ apri: P(rp(-0.05, -0.55, -1.0), 0.1, d < 44 ? "melotot" : "mewek", { armL: HUG, armR: HUG }, { sit: 1.45, noProp: true, blink: 0 }) }),
-    props: (f, d) => ({ tetes: [seg(d, 30, 90) * 0.5, 0] }) },
+    cast: (f, d) => ({ apri: P(rp(-0.05, -0.55, -1.0), 0.1, d < 44 ? "lirik" : "ngeri", { armL: HUG, armR: HUG }, { sit: 1.45, noProp: true, blink: 0 }) }),
+    props: (f, d) => ({ tetes: [seg(d, 30, 90) * 0.5, 0], emak: { at: rp(1.02, 0, -2.4), toleh: -0.45, tunduk: 0.22 } }) },
   { from: K.LIVE7, look: "kamar", wob: true, a: { pos: rp(0.2, 1.7, 2.8), look: rp(0.25, 1.6, -2.9), fov: 34 }, b: { pos: rp(0.2, 1.7, 2.5), look: rp(0.25, 1.6, -2.9), fov: 34 },
     cast: () => ({ apri: P(rp(-1.0, 0, -1.7), 0.35, "malas", { headTurn: 0.3 }) }) },
   { from: K.NOL, look: "kamar", a: cu(rp(-1.0, 0, -1.7), 0.2, 5.0, 0.15), b: cu(rp(-1.0, 0, -1.7), 0.2, 4.75, 0.15),
@@ -163,12 +167,12 @@ const SHOTS: Sh[] = [
     cast: (f) => ({ apri: P(AL, 0.2, "malas", { armL: { swing: 0.85, raise: 0, bend: 1.6 }, armR: { ...WRITE, bend: 1.6 + Math.sin(f * 0.5) * 0.06 }, headNod: 0.26 }, { noProp: true }) }),
     props: () => ({ plastik: 1, embun: true }) },
   // (K.CATAT .. K.ADIT12: the back of the receipt, full screen)
-  { from: K.ADIT12, look: "kamarSore", a: WJ_ADIT, b: push(WJ_ADIT, 0.96),
-    cast: (f, d) => ({ adit: P(rp(1.3, 0, -1.6), -1.9, "panik", { armL: mixArm(REACH, { swing: 0.9, raise: 0.1, bend: 0.15 }, ease(seg(d, 34, 56))), headTurn: 1.0 }, { noProp: true }) }),
+  { from: K.ADIT12, look: "kamarSeram", a: WJ_ADIT, b: push(WJ_ADIT, 0.96),
+    cast: (f, d) => ({ adit: P(rp(1.3, 0, -1.6), -1.9, "ngeri", { armL: mixArm(REACH, { swing: 0.9, raise: 0.1, bend: 0.15 }, ease(seg(d, 34, 56))), headTurn: 1.0 }, { noProp: true }) }),
     props: (f, d) => ({ tetes: [seg(d, 0, 80) * 0.7, 0] }) },
-  { from: K.PULANG, look: "kamarSore", a: DUO, b: push(DUO, 0.965),
+  { from: K.PULANG, look: "kamarSeram", a: DUO, b: push(DUO, 0.965),
     cast: (f, d) => ({ apri: P(AL, 0.7, "malas", { armL: WAVE(f / 30), headTurn: 0.25 }), adit: P([lerp(ER[0], ER[0] + 2.6, ease(seg(d, 6, 50))), 0, ER[2]], Math.PI / 2, "sedih", {}, { walk: d / 7 }) }) },
-  { from: K.SUMBER, look: "kamarSore", a: cu(AL, 0.15, 5.4, 0.15), b: cu(AL, 0.15, 5.1, 0.15),
+  { from: K.SUMBER, look: "kamarSeram", a: cu(AL, 0.15, 5.4, 0.15), b: cu(AL, 0.15, 5.1, 0.15),
     cast: () => ({ apri: P(AL, 0.2, "sinis", { headTilt: 0.08 }) }) },
   { from: K.KELUAR, look: "sore", a: HALAMAN, b: push(HALAMAN, 0.965),
     cast: (f, d) => {
@@ -185,13 +189,13 @@ const SHOTS: Sh[] = [
     props: (f, d) => ({ endang: "gayung", air: 0.8 + 0.2 * seg(d, 0, 50) }) },
 
   // ===== Babak 4: the proof =====
-  { from: K.MANA, look: "kamarSore", a: DUO, b: push(DUO, 0.965),
+  { from: K.MANA, look: "kamarSeram", a: DUO, b: push(DUO, 0.965),
     cast: (f, d) => ({ apri: P(AL, 0.6, "netral", { headTurn: 0.25 }), endang: P(ER, -0.6, "kesal", { armL: mixArm(DOWN, PALM, ease(seg(d, 4, 20))), headTurn: -0.25 }) }) },
-  { from: K.BENTAR, look: "kamarSore", a: cu(AL, 0.2, 5.4, 0.15), b: cu(AL, 0.2, 5.2, 0.15),
+  { from: K.BENTAR, look: "kamarSeram", a: cu(AL, 0.2, 5.4, 0.15), b: cu(AL, 0.2, 5.2, 0.15),
     cast: (f, d) => ({ apri: P(AL, 0.4, "licik", { armL: mixArm(HOLD, SHOW, ease(seg(d, 2, 16))) }) }), props: () => ({ apri: "botol" }) },
-  { from: K.NAIK, look: "kamarSore", a: { pos: rp(1.2, 1.7, -6.4), look: rp(1.4, 1.15, -1.2), fov: 32 }, b: { pos: rp(1.2, 1.7, -6.1), look: rp(1.4, 1.15, -1.2), fov: 32 },
+  { from: K.NAIK, look: "kamarSeram", a: { pos: rp(1.2, 1.7, -6.4), look: rp(1.4, 1.15, -1.2), fov: 32 }, b: { pos: rp(1.2, 1.7, -6.1), look: rp(1.4, 1.15, -1.2), fov: 32 },
     cast: () => ({ adit: P(RV.adit, Math.PI, "kaget", { armR: { swing: 0.4, raise: 1.5, bend: 2.0 } }, { noProp: true }) }), props: () => BELAKANG },
-  { from: K.TUANG, look: "kamarSore", a: two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), b: push(two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), 0.965),
+  { from: K.TUANG, look: "kamarSeram", a: two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), b: push(two(rp(-0.6, 0, -0.6), rp(0.95, 0, -0.6), 8.8), 0.965),
     cast: (f, d) => ({
       apri: P(rp(-0.6, 0, -0.6), 0.75, "senyum", { armL: d < 46 ? mixArm(HOLD, GIVE, ease(seg(d, 6, 26))) : mixArm(GIVE, DOWN, ease(seg(d, 46, 60))), headTurn: 0.2 }),
       adit: P(rp(0.95, 0, -0.6), -0.75, d < 46 ? "kaget" : "senyum", { armL: mixArm(DOWN, HOLD, ease(seg(d, 30, 46))), headTurn: -0.2 }, { noProp: true }),
@@ -202,15 +206,15 @@ const SHOTS: Sh[] = [
   { from: K.SIRAM, look: "sore", a: POT_CAM, b: push(POT_CAM, 0.96),
     cast: (f) => ({ adit: P([BE[0] + 0.2, BE[1], BE[2]], 0.95, "ngakak", { armL: { ...POUR, swing: 1.35 + Math.sin(f * 0.3) * 0.1, bend: 0.3 } }, { noProp: true }) }),
     props: (f, d) => ({ adit: "gayung", air: 0.5, airMerah: 0.5 + 0.5 * seg(d, 0, 60) }) },
-  { from: K.DUA, look: "kamarSore", a: REV, b: push(REV, 0.97),
+  { from: K.DUA, look: "kamarSeram", a: REV, b: push(REV, 0.97),
     cast: () => semua({ apri: "netral", endang: "kesal", adit: "panik", dina: "panik", isti: "senyum" }), props: () => BELAKANG },
-  { from: K.TIGA, look: "kamarSore", a: WJ, b: push(WJ, 0.96), cast: () => ({}) },
-  { from: K.MERAH, look: "kamarSore", a: WJ, b: push(WJ, 0.9), cast: () => ({}),
+  { from: K.TIGA, look: "kamarSeram", a: WJ, b: push(WJ, 0.96), cast: () => ({}) },
+  { from: K.MERAH, look: "kamarSeram", a: WJ, b: push(WJ, 0.9), cast: () => ({}),
     props: (f, d) => ({ merah: true, tetes: [seg(d, 8, 62), seg(d, 34, 81) * 0.8] }) },
-  { from: K.DARAH, look: "kamarSore", a: REV, b: push(REV, 0.95),
-    cast: (f) => semua("melotot", { endang: P([RV.endang[0], Math.abs(Math.sin(f * 0.5)) * 0.05, RV.endang[2]], Math.PI, "melotot", { armL: HUG, armR: HUG }, { blink: 0 }), isti: P(RV.isti, Math.PI, "kosong", {}, { blink: 0 }) }),
+  { from: K.DARAH, look: "kamarSeram", a: REV, b: push(REV, 0.95),
+    cast: (f) => semua({ apri: "kaget", adit: "ngeri", dina: "ngeri" }, { endang: P([RV.endang[0], Math.abs(Math.sin(f * 0.5)) * 0.05, RV.endang[2]], Math.PI, "teriak", { armL: HUG, armR: HUG }, { blink: 0 }), isti: P(RV.isti, Math.PI, "kosong", {}, { blink: 0 }) }),
     props: () => BELAKANG },
-  { from: K.COLEK, look: "kamarSore", a: SISI, b: push(SISI, 0.95),
+  { from: K.COLEK, look: "kamarSeram", a: SISI, b: push(SISI, 0.95),
     cast: (f, d) => ({ apri: P(rp(-0.45, 0, -2.25), Math.PI - 0.75, "netral", { armR: mixArm(CUP, REACH, ease(seg(d, 0, 12))) }, { noProp: true }) }),
     props: () => ({ merah: true, tetes: [1, 0.8] }) },
   { from: K.MANIS, look: "kamarSore", a: cu(rp(-0.45, 0, -2.0), 0.25, 5.2, 0.15), b: cu(rp(-0.45, 0, -2.0), 0.25, 4.95, 0.15),
@@ -244,19 +248,19 @@ const SHOTS: Sh[] = [
     props: (f) => ({ papan: f < K.BAYAR + 26 ? "cat" : "lunas", pot: POT1, tambal: true }) },
 
   // ===== the tail =====
-  { from: K.TUKANG, look: "kamar", a: { pos: rp(0.25, 1.15, 1.3), look: rp(0.25, 1.05, -2.9), fov: 30 }, b: { pos: rp(0.25, 1.05, 0.6), look: rp(0.25, 0.95, -2.9), fov: 30 },
+  { from: K.TUKANG, look: "kamarEkor", a: { pos: rp(0.25, 1.15, 1.3), look: rp(0.25, 1.05, -2.9), fov: 30 }, b: { pos: rp(0.25, 1.05, 0.6), look: rp(0.25, 0.95, -2.9), fov: 30 },
     cast: () => ({}), props: () => ({ buka: true }) },
-  { from: K.COLOKAN, look: "kamar", a: cu(AL, 0.15, 5.4, 0.2), b: cu(AL, 0.15, 5.0, 0.2),
-    cast: () => ({ apri: P(AL, 0.2, "kosong", {}, { blink: 0 }) }), props: () => ({ buka: true }) },
-  { from: K.NOLEH, look: "kamar", a: REV, b: push(REV, 0.97),
+  { from: K.COLOKAN, look: "kamarEkor", a: cu(AL, 0.15, 5.4, 0.2), b: cu(AL, 0.15, 5.0, 0.2),
+    cast: () => ({ apri: P(AL, 0.2, "ngeri", {}, { blink: 0 }) }), props: () => ({ buka: true }) },
+  { from: K.NOLEH, look: "kamarEkor", a: REV, b: push(REV, 0.97),
     cast: (f, d) => { const u = ease(seg(d, 4, 30)); return semua({ apri: "kosong", endang: "senyum", adit: "cengo", dina: "kaget", isti: "kaget" }, {
       apri: P(RV.apri, Math.PI, "kosong", { headTurn: 0.6 * u }), dina: P(RV.dina, Math.PI, "kaget", { headTurn: 0.5 * u }), isti: P(RV.isti, Math.PI, "kaget", { headTurn: 0.35 * u }) }); },
     props: () => BELAKANG },
-  { from: K.EMAK, look: "kamar", a: { pos: rp(0.45, 1.75, -6.4), look: rp(0.45, 1.55, -0.5), fov: 30 }, b: { pos: rp(0.45, 1.75, -6.1), look: rp(0.45, 1.55, -0.5), fov: 30 },
-    cast: () => ({ endang: P(RV.endang, Math.PI, "senyum", { headTilt: 0.06 }) }), props: () => BELAKANG },
+  { from: K.EMAK, look: "kamarEkor", a: { pos: rp(0.45, 1.75, -6.4), look: rp(0.45, 1.55, -0.5), fov: 30 }, b: { pos: rp(0.45, 1.75, -6.1), look: rp(0.45, 1.55, -0.5), fov: 30 },
+    cast: () => ({ endang: P(RV.endang, Math.PI, "senyum", { headTilt: 0.06 }) }), props: () => ({ ...BELAKANG, emak: { at: rp(1.3, 0, 1.9), turn: Math.PI } }) },
   { from: K.FOTO, look: "emak", a: FOTO_CAM, b: push(FOTO_CAM, 0.9), cast: () => ({}) },
-  { from: K.BISIK, look: "kamar", a: { pos: rp(1.35, 1.45, -6.2), look: rp(1.4, 1.15, -1.2), fov: 30 }, b: { pos: rp(1.35, 1.45, -5.8), look: rp(1.4, 1.15, -1.2), fov: 30 },
-    cast: () => ({ adit: P(RV.adit, Math.PI, "mewek", { armL: { swing: 1.0, raise: 0.1, bend: 2.0 } }, { noProp: true }) }), props: () => BELAKANG },
+  { from: K.BISIK, look: "kamarEkor", a: { pos: rp(1.35, 1.45, -6.2), look: rp(1.4, 1.15, -1.2), fov: 30 }, b: { pos: rp(1.35, 1.45, -5.8), look: rp(1.4, 1.15, -1.2), fov: 30 },
+    cast: () => ({ adit: P(RV.adit, Math.PI, "mewek", { armL: { swing: 1.0, raise: 0.1, bend: 2.0 } }, { noProp: true }) }), props: () => ({ ...BELAKANG, emak: { at: rp(0.75, 0, 1.4), turn: Math.PI } }) },
 ];
 
 /** Apri's es teh: sinks when the bill goes on the board, comes back when it comes off, dips at the socket */
@@ -274,7 +278,13 @@ const LOOKS: Record<LookName, Look> = {
   kamar: { bg: "#e9dcc8", fog: [40, 90], key: ["#ffe6c8", 1.9, [1.2, 6, 9]], hemi: ["#fff0e0", "#b9a090", 1.05], rim: ["#ffd0b0", 0.4], lamp: 0, teras: 0, bloom: [0.25, 0.93], vig: "60,40,30,0.2" },
   // five in the afternoon: low orange light through the door
   kamarSore: { bg: "#e6cdb0", fog: [40, 90], key: ["#ffc890", 2.0, [1.6, 4.2, 9]], hemi: ["#ffe6cc", "#a8907e", 0.95], rim: ["#ffb880", 0.5], lamp: 0, teras: 0, bloom: [0.28, 0.92], vig: "80,40,20,0.3" },
-  kamarMalam: { bg: "#232b4a", fog: [40, 90], key: ["#9fb0ff", 0.85, [1.4, 6, 9]], hemi: ["#7f90e0", "#1c1c34", 0.6], rim: ["#7f95ff", 0.6], lamp: 0, teras: 0, bloom: [0.4, 0.86], vig: "6,8,24,0.6" },
+  // (darker since 19 Des 2026, user: "gelapin adegan seramnya")
+  kamarMalam: { bg: "#0f1326", fog: [40, 90], key: ["#93a6ff", 0.62, [1.4, 6, 9]], hemi: ["#6878d0", "#101022", 0.4], rim: ["#7f95ff", 0.9], lamp: 0, teras: 0, bloom: [0.5, 0.8], vig: "3,4,14,0.78", goyang: 1 },
+  // the same five o'clock while the face is still a face: the room has gone dim and cool, and the only warmth is the low
+  // light from the door. "kamarSore" is the room once it is only a leak.
+  kamarSeram: { bg: "#4a3a30", fog: [30, 70], key: ["#ff9c56", 1.5, [1.6, 4.2, 9]], hemi: ["#8a84a8", "#241c28", 0.42], rim: ["#ff9a60", 0.5], lamp: 0, teras: 0, bloom: [0.4, 0.86], vig: "16,8,16,0.68", goyang: 1 },
+  // the tail: daylight, but the room has not quite let go
+  kamarEkor: { bg: "#857a6e", fog: [40, 90], key: ["#ffe2c4", 1.3, [1.2, 6, 9]], hemi: ["#c4c0d6", "#383040", 0.58], rim: ["#ffd0b0", 0.4], lamp: 0, teras: 0, bloom: [0.3, 0.9], vig: "22,14,26,0.6", goyang: 0.7 },
   emak: { bg: "#2a1f2c", fog: [30, 70], key: ["#ffd9b0", 1.5, [3, 7, 8]], hemi: ["#e8c8d8", "#3a2c38", 0.75], rim: ["#7f95ff", 0.5], lamp: 0, teras: 0, bloom: [0.3, 0.9], vig: "30,16,30,0.45" },
 };
 
@@ -293,14 +303,17 @@ const build = (cast: Record<Who, import("../warga/rig").Warga>): World<Who, Pr> 
   balkon.retak.position.set(POT0[0], POT0[1], POT0[2] + 0.2); balkon.tambalan.position.set(POT0[0], POT0[1], POT0[2] + 0.2);
   balkon.air.position.set(POT0[0] + 0.1, POT0[1] + 0.012, POT0[2] + 0.35); balkon.airMerah.position.set(POT0[0] + 0.1, POT0[1] + 0.016, POT0[2] + 0.35);
   const emak = buildKamarEndang();
+  const nenek = new Penampakan("emak");
   const g = new THREE.Group();
-  g.add(set.root, board.fixed, board.swing, papanCat, papanLunas, kedai, kamar.g, balkon.g, emak.g);
+  g.add(set.root, board.fixed, board.swing, papanCat, papanLunas, kedai, kamar.g, balkon.g, emak.g, nenek.root);
   const botolApri = mkBotol(), botolAdit = mkBotol(), gayungEndang = mkGayung(), gayungAdit = mkGayung(), plastikDina = mkPlastik();
   cast.apri.foreL.add(botolApri); cast.adit.foreL.add(botolAdit, gayungAdit); cast.endang.foreL.add(gayungEndang); cast.dina.foreL.add(plastikDina);
   const PANJANG = 0.78;
   return {
     g,
-    update: ({ pr }) => {
+    update: ({ pr, f }) => {
+      nenek.root.visible = !!pr.emak;
+      if (pr.emak) { nenek.root.position.set(...pr.emak.at); nenek.root.rotation.y = pr.emak.turn ?? 0; nenek.setRaut("senyum"); nenek.setPose(f / 30, { toleh: pr.emak.toleh ?? 0, tunduk: pr.emak.tunduk ?? 0, melayang: 0.2 }); }
       const belakang = pr.belakang ?? true;
       kamar.bk.visible = belakang; kamar.jemur.visible = belakang; kamar.depan.visible = !belakang;
       const tahap = pr.wajah ?? 3;
@@ -343,39 +356,52 @@ const build = (cast: Record<Who, import("../warga/rig").Warga>): World<Who, Pr> 
 };
 
 // ---------- audio ----------
+// User, 19 Des 2026: "kurang mencekam suasananya. sound effectnya terlalu ceria buat cerita horror."
+// So until the oddity is explained nothing here is funny: no pop, ding, boing, womp or buzzer. The dark set comes from
+// tools/sfx_seram.py. The old comedy sounds return only afterwards, and sparingly.
 const SFX: [number, string, number][] = [
-  [0, "thud", 0.4], [30, "pop", 0.3], [K.JAM5, "tit", 0.35], [K.JAM5 + 50, "pop", 0.3], [K.SENIN, "whoosh", 0.25], [K.SENIN + 8, "tit", 0.3], [K.SENIN + 30, "tit", 0.3], [K.JUMAT, "dug", 0.4],
-  [K.ADIT3, "whoosh", 0.3], [K.GANTI4 + 4, "whoosh", 0.25], [W("s2b04", "Tembok") - 2, "dug", 0.3], [W("s2b04", "Ganti") - 2, "dug", 0.4], [K.KATANYA, "womp", 0.3],
-  [K.SEBULAN + 6, "scratch", 0.35], [K.EMPAT, "kaching", 0.4], [K.EMPAT + 14, "srooot", 0.4],
-  [K.TIDUR, "whoosh", 0.2], [K.MUNGGUNG, "sting", 0.3], [K.MUNGGUNG + 44, "womp", 0.3], [K.LIVE7, "notif", 0.45], [K.LIVE7 + 14, "pop", 0.22], [K.LIVE7 + 28, "pop", 0.22], [K.NOL, "tetot", 0.3],
-  [K.DINA8 + 10, "chime", 0.3], [K.BASAH8 + 6, "ding", 0.3], [K.TEMPEL + 6, "scratch", 0.3], [K.TEMPEL + 30, "pop", 0.3], [K.KALAU, "whoosh", 0.25], [K.KALAU + 20, "pop", 0.3], [K.SALAHKU, "womp", 0.3],
-  [K.BESOK, "whoosh", 0.2], [K.BESOK + 14, "ding", 0.3], [K.BALIKNYA + 8, "pop", 0.35], [K.DALEM + 4, "thud", 0.4], [K.DALEM + 34, "chime", 0.35],
-  [K.STRUK + 6, "scratch", 0.2], [K.CATAT, "whoosh", 0.25], [K.CATAT + 10, "pop", 0.3], [K.CATAT + 24, "pop", 0.3], [K.CATAT + 38, "pop", 0.3], [K.SELALU + 4, "dug", 0.4],
-  [K.ADIT12 + 34, "boing", 0.25], [K.PULANG + 6, "whoosh", 0.2], [K.SUMBER + 40, "tetot", 0.25],
-  [K.KELUAR + 4, "creak", 0.3], [K.KELUAR + 70, "tit", 0.35], [K.ATAS, "sting", 0.3], [K.ATAS + 20, "splash", 0.35], [K.GAYUNG + 4, "splash", 0.45], [K.GAYUNG + 30, "ding", 0.3],
-  [K.MANA + 6, "whoosh", 0.25], [K.BENTAR + 4, "ding", 0.35], [K.NAIK + 6, "boing", 0.25], [K.TUANG + 46, "pop", 0.3], [K.SIRUP + 30, "splash", 0.3], [K.SIRAM + 6, "splash", 0.45],
-  [K.DUA, "dug", 0.35], [K.DUA + 30, "dug", 0.35], [K.TIGA, "dug", 0.4], [K.TIGA + 22, "dug", 0.4], [K.MERAH + 8, "sting", 0.45], [K.MERAH + 34, "pop", 0.3], [K.DARAH, "thud", 0.5],
-  [K.COLEK + 8, "pop", 0.3], [K.MANIS + 4, "srooot", 0.3], [W("s2b20", "Ini") - 2, "ding", 0.4], [K.POTIBU + 26, "tetot", 0.3],
-  [K.JALUR, "whoosh", 0.25], [K.JALUR + 30, "pop", 0.3], [K.JALUR + 70, "pop", 0.3], [K.JALUR + 110, "pop", 0.3], [K.TIAPSORE, "ding", 0.35], [K.GANTI22, "ding", 0.45], [K.RALAT, "whoosh", 0.3],
-  [K.BALAS + 4, "whoosh", 0.25], [W("s2b24", "Tembok") - 2, "dug", 0.3], [W("s2b24", "Ganti") - 2, "dug", 0.4], [K.UTANG + 34, "kaching", 0.4],
-  [K.TAMBAL, "whoosh", 0.25], [K.TAMBAL + 10, "scratch", 0.3], [K.DIGESER + 4, "creak", 0.35], [K.DICAT + 4, "whoosh", 0.3], [K.BAYAR + 26, "scratch", 0.4], [K.BAYAR + 34, "chime", 0.4],
-  [K.TUKANG, "whoosh", 0.2], [K.TUKANG + 60, "dug", 0.35], [K.COLOKAN, "sting", 0.3], [K.COLOKAN + 16, "srooot", 0.3], [K.FOTO, "dug", 0.4], [K.BISIK + 4, "tetot", 0.2],
-  [K.END, "sting", 0.4], [K.END + 10, "pop", 0.35], [K.END + 24, "ding", 0.4],
+  // the face
+  [0, "jreng", 0.45], [30, "tetes", 0.5], [K.JAM5, "tit", 0.3], [K.JAM5 + 50, "tetes", 0.45], [K.SENIN, "hembus", 0.25], [K.SENIN + 8, "tik", 0.35], [K.SENIN + 30, "tik", 0.35], [K.JUMAT, "dentum", 0.4],
+  [K.ADIT3, "gesek", 0.2], [K.GANTI4 + 4, "hembus", 0.25], [W("s2b04", "Tembok") - 2, "gedor", 0.45], [W("s2b04", "Ganti") - 2, "gedor", 0.6], [K.KATANYA, "turun", 0.16],
+  [K.SEBULAN + 6, "scratch", 0.3], [K.EMPAT, "gedor", 0.55], [K.EMPAT + 14, "srooot", 0.3],
+  // the night
+  [K.TIDUR, "balik", 0.25], [K.TIDUR + 40, "tetes", 0.35], [K.MUNGGUNG, "jreng", 0.3], [K.MUNGGUNG + 44, "bisik", 0.3], [K.LIVE7, "notif", 0.4], [K.LIVE7 + 14, "tik", 0.25], [K.LIVE7 + 28, "tik", 0.25], [K.NOL, "turun", 0.14],
+  // the test and the receipt
+  [K.BASAH8 + 6, "denting", 0.3], [K.TEMPEL + 6, "scratch", 0.3], [K.TEMPEL + 30, "tik", 0.35], [K.KALAU, "hembus", 0.2], [K.KALAU + 20, "tik", 0.35], [K.SALAHKU, "turun", 0.14],
+  [K.BESOK, "hembus", 0.2], [K.BESOK + 14, "denting", 0.3], [K.BALIKNYA + 8, "tetes", 0.45], [K.DALEM + 4, "dentum", 0.4], [K.DALEM + 34, "lonceng", 0.25],
+  [K.STRUK + 6, "scratch", 0.2], [K.CATAT, "hembus", 0.2], [K.CATAT + 10, "tik", 0.35], [K.CATAT + 24, "tik", 0.35], [K.CATAT + 38, "tik", 0.35], [K.SELALU + 4, "dentum", 0.35],
+  [K.ADIT12 + 34, "bisik", 0.25], [K.PULANG + 6, "hembus", 0.2],
+  // the balcony
+  [K.KELUAR + 4, "creak", 0.35], [K.KELUAR + 70, "tit", 0.3], [K.ATAS, "jreng", 0.3], [K.ATAS + 20, "splash", 0.35], [K.GAYUNG + 4, "splash", 0.45], [K.GAYUNG + 30, "denting", 0.3],
+  // the syrup: a heartbeat that speeds up, a breath of nothing, then the red tear
+  [K.MANA + 6, "hembus", 0.25], [K.BENTAR + 4, "denting", 0.3], [K.TUANG + 46, "tik", 0.35], [K.SIRUP + 30, "splash", 0.3], [K.SIRAM + 6, "splash", 0.45],
+  [K.DUA, "detak", 0.55], [K.DUA + 30, "detak", 0.55], [K.TIGA, "detak", 0.65], [K.TIGA + 22, "detak", 0.7], [K.MERAH + 8, "jreng", 0.5], [K.MERAH + 34, "tetes", 0.45], [K.DARAH, "dentum", 0.5],
+  // explained: the old sounds may come back
+  [K.COLEK + 8, "tik", 0.35], [K.MANIS + 4, "srooot", 0.3], [W("s2b20", "Ini") - 2, "ding", 0.3],
+  [K.JALUR, "whoosh", 0.2], [K.JALUR + 30, "tik", 0.3], [K.JALUR + 70, "tik", 0.3], [K.JALUR + 110, "tik", 0.3], [K.TIAPSORE, "ding", 0.3], [K.GANTI22, "ding", 0.35], [K.RALAT, "whoosh", 0.25],
+  [K.BALAS + 4, "whoosh", 0.2], [W("s2b24", "Tembok") - 2, "dug", 0.3], [W("s2b24", "Ganti") - 2, "dug", 0.4], [K.UTANG + 34, "kaching", 0.3],
+  [K.TAMBAL, "whoosh", 0.2], [K.TAMBAL + 10, "scratch", 0.3], [K.DIGESER + 4, "creak", 0.3], [K.DICAT + 4, "whoosh", 0.25], [K.BAYAR + 26, "scratch", 0.35], [K.BAYAR + 34, "chime", 0.3],
+  // the tail: the one thing nobody explains
+  [K.TUKANG, "hembus", 0.25], [K.TUKANG + 60, "dentum", 0.35], [K.COLOKAN, "jreng", 0.35], [K.COLOKAN + 16, "srooot", 0.22], [K.FOTO, "lonceng", 0.4],
+  [K.END, "dentum", 0.45], [K.END + 24, "denting", 0.3],
 ];
-// Music follows the act (user note after S1 Ep 8), kept low under the voices.
-//   the face: sneaky pizzicato · the bill: tension · the night: sneaky again · the test and the receipt: sneaky ·
-//   the balcony: tension · the wait for the red tear: nothing · "manis": the win loop · the tail: nothing
+// Music follows the act (user note after S1 Ep 8), kept low under the voices, and since 19 Des 2026 dark until "manis".
+//   the face: a low drone · the bill: heartbeat · the night: drone and wind · the test and the receipt: a clock and a slow bass ·
+//   the balcony: heartbeat · the wait: the drone, cut just before the red tear · "manis": a calm pad · the tail: the drone, then a music box
 const MUSIC: [number, number, string, number][] = [
-  [0, K.ADIT3, "misteri", 0.22],
-  [K.GANTI4, K.TIDUR, "tegang", 0.16],
-  [K.TIDUR, K.LIVE7, "misteri", 0.24],
-  [K.LIVE7, K.DINA8, "bgm", 0.1],
-  [K.TEMPEL, K.ADIT12, "misteri", 0.26],
-  [K.KELUAR, K.MANA, "tegang", 0.18],
-  [K.BENTAR, K.DUA, "misteri", 0.26],
-  [K.MANIS, K.GUYS, "menang", 0.12],
-  [K.RALAT, K.TAMBAL, "menang", 0.13],
-  [K.TAMBAL, K.TUKANG, "bgm", 0.12],
+  [0, K.GANTI4, "seram", 0.2],
+  [K.GANTI4, K.TIDUR, "cekam", 0.2],
+  [K.TIDUR, K.LIVE7, "seram", 0.22], [K.TIDUR, K.LIVE7, "angin", 0.16],
+  [K.TEMPEL, K.ADIT12, "selidik", 0.24],
+  [K.ADIT12, K.PULANG, "seram", 0.16],
+  [K.KELUAR, K.MANA, "cekam", 0.22],
+  [K.BENTAR, K.DUA, "selidik", 0.24],
+  [K.DUA, K.MERAH, "seram", 0.22],
+  [K.MERAH + 8, K.COLEK, "seram", 0.24],
+  [K.MANIS, K.GUYS, "lega", 0.12],
+  [K.RALAT, K.TUKANG, "lega", 0.13],
+  [K.TUKANG, K.FOTO, "seram", 0.16],
+  [K.FOTO, K.END, "kotakmusik", 0.16],
 ];
 
 export const KosS2Ep2 = makeEpisode<Who, LookName, Pr>({
