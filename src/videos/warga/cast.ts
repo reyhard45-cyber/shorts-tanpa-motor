@@ -125,5 +125,21 @@ export const WARGA_GANG: Spec[] = [
   warga("Warga 5", "#d9a273", "jambul", "#33231d", { color: "#4fb8c9", sleeve: "long", front: "hoodie", accent: "#dff3f6" }, { kind: "shorts", color: "#2d3142" }, "#4fb8c9"),
 ];
 
+// "Struk dari Besok" (tes gaya 20 Des 2026): kasir toko 24 jam. Datar, kantong mata, rompi toko merah,
+// selalu memegang kerupuk. Tidak pernah kelihatan terkejut.
+export const KASIR: Spec = {
+  name: "Kasir",
+  scale: 1.03,
+  headScale: 0.96,
+  skin: "#c9966a",
+  hair: "cepak",
+  hairColor: "#17120f",
+  top: { color: "#c9302c", sleeve: "short", front: "kerah", accent: "#fff3d6" },
+  bottom: { kind: "pants", color: "#2b2f3a" },
+  sandal: "#2b2f3a",
+  prop: "kerupuk",
+  face: { skin: "#c9966a", brow: "#17120f", extras: { bags: true } },
+};
+
 export const CAST: Spec[] = [APRI, ISTI, PAK_HENDAR, BU_ENDANG, ADIT];
 export const KOS_CAST: Spec[] = [...CAST, DINA, REZA];

@@ -1,0 +1,198 @@
+{
+ "fps": 30,
+ "total": 802,
+ "lines": [
+  {
+   "id": "st01",
+   "who": "narasi",
+   "start": 15,
+   "end": 78,
+   "file": "voice/kos2/st01.mp3",
+   "words": [
+    {
+     "f": 16,
+     "e": 24,
+     "w": "Aku"
+    },
+    {
+     "f": 25,
+     "e": 31,
+     "w": "cuma"
+    },
+    {
+     "f": 33,
+     "e": 38,
+     "w": "beli"
+    },
+    {
+     "f": 40,
+     "e": 43,
+     "w": "mi"
+    },
+    {
+     "f": 49,
+     "e": 74,
+     "w": "instan."
+    }
+   ]
+  },
+  {
+   "id": "st02",
+   "who": "apri",
+   "start": 120,
+   "end": 185,
+   "file": "voice/kos2/st02.mp3",
+   "words": [
+    {
+     "f": 121,
+     "e": 138,
+     "w": "Mas,"
+    },
+    {
+     "f": 143,
+     "e": 150,
+     "w": "ini"
+    },
+    {
+     "f": 155,
+     "e": 162,
+     "w": "struk"
+    },
+    {
+     "f": 164,
+     "e": 181,
+     "w": "siapa?"
+    }
+   ]
+  },
+  {
+   "id": "st03",
+   "who": "kasir",
+   "start": 206,
+   "end": 254,
+   "file": "voice/kos2/st03.mp3",
+   "words": [
+    {
+     "f": 207,
+     "e": 217,
+     "w": "Punya"
+    },
+    {
+     "f": 219,
+     "e": 250,
+     "w": "situ."
+    }
+   ]
+  },
+  {
+   "id": "st04",
+   "who": "apri",
+   "start": 268,
+   "end": 328,
+   "file": "voice/kos2/st04.mp3",
+   "words": [
+    {
+     "f": 269,
+     "e": 276,
+     "w": "Saya"
+    },
+    {
+     "f": 279,
+     "e": 284,
+     "w": "nggak"
+    },
+    {
+     "f": 286,
+     "e": 293,
+     "w": "beli"
+    },
+    {
+     "f": 299,
+     "e": 324,
+     "w": "payung."
+    }
+   ]
+  },
+  {
+   "id": "st05",
+   "who": "kasir",
+   "start": 337,
+   "end": 361,
+   "file": "voice/kos2/st05.mp3",
+   "words": [
+    {
+     "f": 338,
+     "e": 358,
+     "w": "Belum."
+    }
+   ]
+  },
+  {
+   "id": "st06",
+   "who": "apri",
+   "start": 427,
+   "end": 504,
+   "file": "voice/kos2/st06.mp3",
+   "words": [
+    {
+     "f": 429,
+     "e": 441,
+     "w": "...Ini"
+    },
+    {
+     "f": 450,
+     "e": 467,
+     "w": "tanggalnya"
+    },
+    {
+     "f": 470,
+     "e": 501,
+     "w": "besok."
+    }
+   ]
+  },
+  {
+   "id": "st07",
+   "who": "kasir",
+   "start": 543,
+   "end": 611,
+   "file": "voice/kos2/st07.mp3",
+   "words": [
+    {
+     "f": 545,
+     "e": 562,
+     "w": "Sekalian"
+    },
+    {
+     "f": 565,
+     "e": 586,
+     "w": "besoknya,"
+    },
+    {
+     "f": 590,
+     "e": 607,
+     "w": "Mas?"
+    }
+   ]
+  },
+  {
+   "id": "st08",
+   "who": "narasi",
+   "start": 683,
+   "end": 748,
+   "file": "voice/kos2/st08.mp3",
+   "words": [
+    {
+     "f": 684,
+     "e": 714,
+     "w": "Besoknya,"
+    },
+    {
+     "f": 720,
+     "e": 744,
+     "w": "hujan."
+    }
+   ]
+  }
+ ]
+}

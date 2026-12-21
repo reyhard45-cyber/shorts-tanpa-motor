@@ -25,8 +25,18 @@ Original chunky-toy cast built procedurally in three.js (no Blender, no download
   - Expressions (`EXPRS`): netral, senyum, ketawa, kaget, sedih, kesal, malas, licik, panik, nangis.
   - `terpesona` (heart eyes, big blush) is valid but left out of `EXPRS` so the 5x2 faces sheet still fits.
   - Extras: `bags` (kantong mata), `kumis`, `plester`, `freckles`, `lashes`, `lipstick`, `sparkle` (star glints in the eyes, for the "glowing" characters).
+- `wajah.ts` (20 Dec 2026; the style test was approved by the user on 21 Dec 2026): faces redrawn every frame instead of swapped stickers.
+  - The user called the `face.ts` faces "tempelan" (stuck on): one finished drawing per expression, a two-state mouth, an on/off blink.
+  - A face is a set of numbers (`Muka`): brows per side, lid opening, upper/lower lid, iris size, gaze, mouth opening/width/smile/roundness/skew, blush, sweat, chewing, pillow creases.
+  - `raut(name)` gives a preset. New in-between ones that `face.ts` cannot draw: `bingung`, `curiga`, `protes`, `sadar`, `datar`, `senyumTipis`.
+  - `mukaPada(keys, f)` blends a timeline of presets with a small anticipation and overshoot. `hidupkan(m, {...})` adds blinks, small eye darts, gaze, lip shapes from the vowels of the word being spoken (word timings from the voice JSON) and a little parallax when the head turns.
+  - Do not force a blink on a wide-eyed preset: it lands on the exact frame of the surprise and reads as closed eyes.
+  - Use it with `warga.setMuka(muka)` every frame. Example: `src/videos/struk/TesGaya.tsx`.
 - `rig.ts`:
   - `new Warga(spec)` returns `.root` (add it to the scene). Then call `.setPose(pose)` and `.setFace(expr, talk, blink)` every frame.
+  - `.setMuka(muka)` replaces `.setFace` for a character that uses `wajah.ts` (do not mix the two on one character).
+  - `.setBantal(tekan, penyok, sisi)`: the head as an actual pillow. `tekan` flattens it from the top (negative stretches it, for the rebound), `penyok` dents a cheek on side +1 or -1. Hair, glasses and ears follow. Pair a dent with `muka.kerut` so crease lines show on the face.
+  - In a vertical frame a head is about 1.2 m wide, so a close-up needs the camera about 5.5 m away at fov 30. Closer than that and the head is wider than the screen.
   - Hair options: `jambul | rol | peci | hijab | cepak | cepol | belah`.
     - `belah` is middle-part curtain hair (Reza). Its two fringe panels are `strands` too, so `Pose.hair` sways them.
     - `cepol` is a bun with a scrunchie (colour from `hijab`), a side fringe and two loose strands. `Pose.hair` sways the strands; keep it at 0.3–0.5.
@@ -67,6 +77,16 @@ Original chunky-toy cast built procedurally in three.js (no Blender, no download
 - Glowing mode: pink rim light, bloom 0.45, pink vignette, and SVG sparkles in the DOM. Stronger than this washes the character out.
 - Vertical framing: the horizontal FOV is only about 0.56× the vertical. Wide shots need the camera about 12 units back with fov 42.
 - `Sheets.tsx`: compositions `WargaLineup`, `WargaFaces` (prop `who` = cast index), `WargaTurn`, `WargaDemo`. It also holds the shared `Studio` (lights + floor), `Post`, `Cam`.
+
+## Struk dari Besok (series, from 21 Dec 2026)
+Script: `STRUK-DARI-BESOK.md` (three parts, approved by the user). Code in `src/videos/struk/`:
+- `mesin.tsx`: shared by all three parts. `waktu(voice)` gives `S/E/W` (line start, line end, word start) so every cut and gesture is written relative to the voice file and moves by itself when the voice is regenerated. `Pemain` wraps a `Warga` with a face timeline (`Kunci[]`), words for lip-sync and forced blinks; `pemain.atur(f, blok, bicara, bantal)` poses it for one frame (`blok` null hides it). `pindah()` walks someone from a to b; `Blok.duduk` sits with legs straight out (root 0.55 below the seat).
+- `toko.ts`: shop interior. `hari()` swaps the wall calendar, `luar()` what is behind the front glass (night, day, rain), `kulkasIsi` the bottles in the drinks fridge, `barang` the items on the counter.
+- `jalan.ts`: the street. Shop front on the -z side, bus shelter on the +z side, zebra crossing between them, `hujan()`, `awan()` (returns the sky colour), `basah()`.
+- `Part1.tsx`: composition `StrukPart1`. A shot is `{ from, t: "toko" | "luar", a, b, apri?, kasir?, dina?, buram?, balik? }`; a character without a closure is not in the shot. `balik` means the camera stands behind the counter (interior) or behind the shelter (street), so that wall is hidden.
+- Lighting rule (user, 21 Dec 2026: Apri's hair "looked different" in the first test): warm series lights, and the key light always comes from the camera's upper left. `Part1.tsx` computes the key position from the camera every frame; do the same in a new set and compare one still with an old episode before rendering.
+- Voice: `tools/voice_struk_p1.py`. `--sketsa` writes the timeline with estimated durations and no API call (json gets `sketsa: true`, the video shows a "SKETSA" tag); without the flag it spends ElevenLabs credits, which needs the user's go-ahead. Cashier voice: Haki (chosen by the user).
+- Portrait frames are narrow: at fov 30 the frame is only about 0.15 m wide per metre of distance on each side of centre. Two heads side by side need about fov 38 at 7.5 m; for a single, leave the partner out of the shot instead of fighting the framing.
 
 ## Pose conventions
 - `turn` is the whole-body yaw (0 = facing the camera).

@@ -47,6 +47,7 @@ PEMERAN_INDO = {
     "isti": ("qXOoUJU1h7AiwSe4ltRA", 0.5),    # Zulfa - Upbeat (dipilih user 12 Des 2026 dari audisi_isti.mp3, kandidat 1)
     "dodi": ("YfJ5oZ4aBgYs5gWJva1W", 0.5),    # Budi - Punchy and Assertive; Bang Dodi, Ep 9 (dipilih user 12 Des 2026 dari audisi_dodi.mp3, kandidat 1)
     "pegawai": ("TrU3igk19A4aIUi2GAA2", 0.35),  # Velora - Warm, Youthful & Conversational; pegawai kedai di telepon, Ep 11 (dipilih user 17 Des 2026: kandidat 1, lalu "Versi B" yang lebih luwes)
+    "kasir": ("JHaelifedLm9HxMzB9A5", 0.5),   # Haki - Friendly; kasir toko "Struk dari Besok" (dipilih user 21 Des 2026 dari audisi_kasir.mp3, kandidat 3)
 }
 ADIT_INDO = ("lFjzhZHq0NwTRiu2GQxy", 0.5)     # Tri Nugraha, +4 semitone; tidak perlu lagi ditempel manual di web
 ADIT_SRC = OUT_DIR / "manual" / "adit.mp3"

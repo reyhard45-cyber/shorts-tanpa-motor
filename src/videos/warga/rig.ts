@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Expr, FaceSpec, faceTexture } from "./face";
+import { KanvasMuka, Muka } from "./wajah";
 
 // ---------- materials ----------
 let RAMP: THREE.DataTexture | null = null;
@@ -108,7 +109,7 @@ export const tartan = (base: string, a: string, b: string) => clothTex(`tar|${ba
 
 // ---------- spec ----------
 export type Hair = "jambul" | "rol" | "peci" | "hijab" | "cepak" | "cepol" | "belah";
-export type Prop = "esteh" | "centong" | "kopi" | "kopi4" | "hp" | "layangan" | null;
+export type Prop = "esteh" | "centong" | "kopi" | "kopi4" | "hp" | "layangan" | "kerupuk" | null;
 export type Spec = {
   name: string;
   scale?: number;          // overall size (kids ~0.72)
@@ -161,6 +162,11 @@ export class Warga {
   faceMat: THREE.MeshToonMaterial;
   spec: Spec;
   private headY = 0;
+  private hs = 1;
+  private headMesh: THREE.Mesh | null = null;
+  private headAsal: Float32Array | null = null;
+  private kuping: { m: THREE.Mesh; x: number; sisi: number }[] = [];
+  private kanvas: KanvasMuka | null = null;
 
   constructor(spec: Spec) {
     this.spec = spec;
@@ -251,13 +257,19 @@ export class Warga {
     const hs = spec.headScale ?? 1;
     this.head.position.y = D.neckY;
     this.head.scale.setScalar(hs);
+    this.hs = hs;
     this.body.add(this.head);
     this.headY = H.h / 2 - 0.03;
     this.faceMat = toon("#ffffff", { map: faceTexture(spec.face, { expr: "netral" }) });
     const headMesh = mesh(faceBox(H.w, H.h, H.d, H.r), [skin, skin, skin, skin, this.faceMat, skin], 0, this.headY, 0);
     this.head.add(headMesh);
+    this.headMesh = headMesh;
     // ears
-    if (spec.hair !== "hijab") for (const side of [1, -1]) this.head.add(mesh(sphere(0.1), skin, side * (H.w / 2 + 0.01), this.headY - 0.02, 0)).children;
+    if (spec.hair !== "hijab") for (const side of [1, -1]) {
+      const k = mesh(sphere(0.1), skin, side * (H.w / 2 + 0.01), this.headY - 0.02, 0);
+      this.head.add(k);
+      this.kuping.push({ m: k, x: k.position.x, sisi: side });
+    }
     this.buildHair();
     if (spec.glasses) this.buildGlasses(spec.glasses);
     if (spec.prop) this.buildProp(spec.prop);
@@ -409,6 +421,12 @@ export class Warga {
     } else if (p === "hp") {
       const ph = add(mesh(rbox(0.17, 0.32, 0.03, 0.03), [toon("#25222b"), toon("#25222b"), toon("#25222b"), toon("#25222b"), toon("#25222b"), toon("#7fd0ff")], 0, 0.06, 0.14));
       ph.rotation.x = -0.35;
+    } else if (p === "kerupuk") {
+      // kerupuk putih bergelombang, sudah digigit sedikit
+      const k = add(mesh(cyl(0.13, 0.13, 0.025, 20), toon("#f6ecd2"), 0, 0.1, 0.12));
+      k.rotation.x = Math.PI / 2 - 0.3;
+      const gigit = add(mesh(sphere(0.055), toon(this.spec.skin), 0.1, 0.17, 0.13));
+      gigit.scale.set(1, 1, 0.5);
     } else if (p === "layangan") {
       const tex = clothTex("kite", (g, s) => {
         g.fillStyle = "#ef4b4b"; g.fillRect(0, 0, s, s);
@@ -433,6 +451,39 @@ export class Warga {
   setFace(expr: Expr, talk = false, blink = 0) {
     const t = faceTexture(this.spec.face, { expr, talk, blink });
     if (this.faceMat.map !== t) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
+  }
+
+  /** wajah yang digambar ulang tiap frame (lihat wajah.ts). Sekali dipakai, tokoh ini tidak lagi memakai gambar jadi setFace */
+  setMuka(m: Muka) {
+    if (!this.kanvas) this.kanvas = new KanvasMuka();
+    this.kanvas.gambar(this.spec.face, m);
+    if (this.faceMat.map !== this.kanvas.tex) { this.faceMat.map = this.kanvas.tex; this.faceMat.needsUpdate = true; }
+  }
+
+  /** kepala yang benar-benar bantal. tekan: dipipihkan dari atas 0..1 (negatif = memanjang, untuk lentingan balik);
+   *  penyok: lekuk di pipi 0..1 pada sisi +1 (x positif tokoh; kanan layar kalau ia menghadap kamera) atau -1.
+   *  Rambut, kacamata dan kuping ikut karena semuanya anak grup kepala. */
+  setBantal(tekan = 0, penyok = 0, sisi: 1 | -1 = 1) {
+    const hs = this.hs;
+    this.head.scale.set(hs * (1 + 0.26 * tekan), hs * (1 - 0.34 * tekan), hs * (1 + 0.12 * tekan));
+    const hm = this.headMesh;
+    if (!hm) return;
+    if (!this.headAsal) {
+      if (penyok <= 0) return;
+      hm.geometry = hm.geometry.clone();                       // geometri kepala dipakai bersama: yang dilekukkan harus salinan
+      this.headAsal = new Float32Array((hm.geometry.getAttribute("position") as THREE.BufferAttribute).array);
+    }
+    const pos = hm.geometry.getAttribute("position") as THREE.BufferAttribute, a = this.headAsal;
+    const H = D.head, dalam = 0.3 * penyok, cy = -0.14, cz = 0.06, s2 = 2 * 0.27 * 0.27;
+    for (let i = 0; i < pos.count; i++) {
+      const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+      const w = Math.exp(-((y - cy) * (y - cy) + (z - cz) * (z - cz)) / s2);
+      const tepi = x * sisi / (H.w / 2);                        // 1 di sisi yang dilekuk, -1 di seberangnya
+      const masuk = tepi > 0 ? dalam * w * tepi * tepi : -0.07 * penyok * w * tepi * tepi;   // seberangnya menggembung sedikit
+      pos.setXYZ(i, x - sisi * masuk, y + (tepi > 0 ? 0.05 * penyok * w * Math.sign(y - cy) * tepi : 0), z);
+    }
+    pos.needsUpdate = true;
+    for (const k of this.kuping) k.m.position.x = k.x - (k.sisi === sisi ? sisi * dalam * 0.85 : -sisi * 0.06 * penyok);
   }
 
   setPose(p: Pose) {
